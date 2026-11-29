@@ -86,11 +86,12 @@ Use a connection string do **Session pooler** do Supabase (IPv4). O `.gitignore`
 - `timeout=30`; até 4 tentativas com backoff exponencial (1s, 2s, 4s, 8s) para timeout, `ConnectionError` e status 429/5xx. Status 4xx (exceto 429) falha na hora, com log da URL.
 - `time.sleep(0.3)` entre requisições, por educação com o servidor.
 - Paginação: `itens=100` (é o máximo da API) e loop `while` seguindo `links[rel="next"]` até não existir mais.
+- **Atenção (confirmado em 29/11/2026):** sub-recursos como `/proposicoes/{id}/autores`, `/proposicoes/{id}/temas` e `/votacoes/{id}/votos` **não aceitam o parâmetro `itens`** — devolvem erro 400 se ele for enviado. Eles não são paginados (um único `dados`, `links` só com `rel: self`). `get_all` precisa de uma flag `paginar=False` para esses casos.
 
 ```python
-def get_all(path, params):
+def get_all(path, params, paginar=True):
     url, dados = f"{BASE}/{path}", []
-    params = {**params, "itens": 100}
+    params = {**params, "itens": 100} if paginar else params
     while url:
         r = request_with_retry(url, params)
         body = r.json()
@@ -105,7 +106,7 @@ def get_all(path, params):
 | Entidade | Endpoint | Filtros | Observações (testado em 29/11/2026) |
 |---|---|---|---|
 | Partidos | `GET /partidos` | `itens=100` | ~22 partidos |
-| Deputados | `GET /deputados` | `idLegislatura=57` | **878** registros, não 513: o filtro traz todo mundo com mandato em algum momento da legislatura (titulares + suplentes que assumiram), não só quem está em exercício agora. Útil para não ter FK órfã quando um suplente aparece em `votos`/`autores`; traz `siglaPartido` e `uriPartido` |
+| Deputados | `GET /deputados` | `idLegislatura=57` | **878** registros, não 513: o filtro traz todo mundo com mandato em algum momento da legislatura (titulares + suplentes que assumiram), não só quem está em exercício agora. Útil para não ter FK órfã quando um suplente aparece em `votos`/`autores`. Mas só **648 ids são únicos** — 230 deputados aparecem mais de uma vez (mandatos não contínuos); a regra de validação `drop_duplicates(subset=pk, keep="last")` (SPEC §5) já resolve, mas conferir se a ordem da API garante que a última ocorrência é a mais recente. Traz `siglaPartido` e `uriPartido` |
 | Proposições | `GET /proposicoes` | `dataApresentacaoInicio`, `dataApresentacaoFim` | 1.678 em 7 dias (~7.200/30 dias, bate com a estimativa; todos os tipos) |
 | Proposição (detalhe) | `GET /proposicoes/{id}` | | `statusProposicao`, `urlInteiroTeor`, `keywords`, `ementaDetalhada`. Só para os tipos relevantes (~600 em 30 dias) |
 | Autores | `GET /proposicoes/{id}/autores` | | `uri` do deputado (extrair o id), `proponente`, `ordemAssinatura` |
@@ -118,10 +119,14 @@ Tipos relevantes para detalhe e IA: `PL, PLP, PEC, MPV, PDL` (dá para filtrar d
 
 ### 4.3 Armazenamento bruto
 ```
-data/raw/<entidade>/<AAAA-MM-DD>/<execucao_id>/pagina_0001.json
+data/raw/<entidade>/<AAAA-MM-DD>/<execucao_id>/pagina_0001.json   # partidos, deputados, proposicoes, votacoes
 data/raw/proposicoes_detalhe/<id>.json
+data/raw/proposicoes_autores/<id>.json
+data/raw/proposicoes_temas/<id>.json
+data/raw/votos/<id_votacao>.json
 data/raw/despesas/<ano>-<mes>/<id_deputado>.json
 ```
+Os quatro últimos são por id (sem data/execução): detalhe, autores, temas e votos sempre refletem o estado mais recente da proposição/votação, então reprocessar significa simplesmente buscar de novo, sem precisar de histórico por execução.
 Arquivos brutos nunca são editados. A transformação lê sempre a execução mais recente de cada data.
 
 ## 5. Transformação e validação (`transform.py`, `validate.py`)

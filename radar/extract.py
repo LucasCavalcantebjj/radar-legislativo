@@ -12,17 +12,23 @@ from radar import api_client
 logger = logging.getLogger(__name__)
 
 DIR_RAW = Path("data/raw")
+TIPOS_RELEVANTES = ("PL", "PLP", "PEC", "MPV", "PDL")
 
 
 def _caminho_pagina(entidade: str, data_referencia: date, execucao_id: str, dir_raw: Path) -> Path:
     return dir_raw / entidade / data_referencia.isoformat() / execucao_id / "pagina_0001.json"
 
 
-def _gravar_bruto(caminho: Path, dados: list[dict[str, Any]]) -> Path:
+def _gravar_bruto(caminho: Path, dados: Any) -> Path:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     caminho.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
-    logger.info("Gravado %s (%d registros)", caminho, len(dados))
+    quantidade = len(dados) if isinstance(dados, list) else 1
+    logger.info("Gravado %s (%d registros)", caminho, quantidade)
     return caminho
+
+
+def filtrar_tipos_relevantes(proposicoes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [p for p in proposicoes if p["siglaTipo"] in TIPOS_RELEVANTES]
 
 
 def _somar_meses(referencia: date, meses: int) -> date:
@@ -90,3 +96,36 @@ def extrair_votacoes(
         )
         inicio_janela = fim_janela + timedelta(days=1)
     return _gravar_bruto(_caminho_pagina("votacoes", data_fim, execucao_id, dir_raw), dados)
+
+
+def extrair_proposicao_detalhe(
+    sessao: requests.Session, id_proposicao: int, dir_raw: Path = DIR_RAW
+) -> Path:
+    dados = api_client.get_one(sessao, f"proposicoes/{id_proposicao}")
+    return _gravar_bruto(dir_raw / "proposicoes_detalhe" / f"{id_proposicao}.json", dados)
+
+
+def extrair_proposicao_autores(
+    sessao: requests.Session, id_proposicao: int, dir_raw: Path = DIR_RAW
+) -> Path:
+    dados = api_client.get_all(sessao, f"proposicoes/{id_proposicao}/autores", paginar=False)
+    return _gravar_bruto(dir_raw / "proposicoes_autores" / f"{id_proposicao}.json", dados)
+
+
+def extrair_proposicao_temas(
+    sessao: requests.Session, id_proposicao: int, dir_raw: Path = DIR_RAW
+) -> Path:
+    dados = api_client.get_all(sessao, f"proposicoes/{id_proposicao}/temas", paginar=False)
+    return _gravar_bruto(dir_raw / "proposicoes_temas" / f"{id_proposicao}.json", dados)
+
+
+def extrair_votos(sessao: requests.Session, id_votacao: str, dir_raw: Path = DIR_RAW) -> Path:
+    dados = api_client.get_all(sessao, f"votacoes/{id_votacao}/votos", paginar=False)
+    return _gravar_bruto(dir_raw / "votos" / f"{id_votacao}.json", dados)
+
+
+def extrair_despesas(
+    sessao: requests.Session, id_deputado: int, ano: int, mes: int, dir_raw: Path = DIR_RAW
+) -> Path:
+    dados = api_client.get_all(sessao, f"deputados/{id_deputado}/despesas", {"ano": ano, "mes": mes})
+    return _gravar_bruto(dir_raw / "despesas" / f"{ano}-{mes:02d}" / f"{id_deputado}.json", dados)

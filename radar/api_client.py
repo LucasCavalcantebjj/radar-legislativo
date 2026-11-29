@@ -45,11 +45,22 @@ def request_with_retry(
     raise RuntimeError("tentativas esgotadas sem resposta nem excecao")
 
 
-def get_all(
-    sessao: requests.Session, path: str, params: dict[str, Any] | None = None
-) -> list[dict[str, Any]]:
+def get_one(sessao: requests.Session, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     url = f"{BASE_URL}/{path}"
-    params = {**(params or {}), "itens": 100}
+    resposta = request_with_retry(sessao, url, params)
+    time.sleep(SLEEP_ENTRE_REQUISICOES)
+    return resposta.json()["dados"]
+
+
+def get_all(
+    sessao: requests.Session,
+    path: str,
+    params: dict[str, Any] | None = None,
+    paginar: bool = True,
+) -> list[dict[str, Any]]:
+    """paginar=False para sub-recursos (ex: /autores, /temas, /votos) que não aceitam `itens`."""
+    url = f"{BASE_URL}/{path}"
+    params = {**(params or {}), "itens": 100} if paginar else params
     dados: list[dict[str, Any]] = []
 
     while url:
