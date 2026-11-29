@@ -15,10 +15,10 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 ## Bloco 1: Base e extração (29/11 a 1/12)
 
-- [ ] Criar o repositório `radar-legislativo` no GitHub (público) e clonar no VS Code
-- [ ] `.gitignore` e `.env.example` **antes** de qualquer chave existir · commit `chore: estrutura inicial, gitignore e env example`
-- [ ] `python -m venv .venv` e `requirements.txt` (`requests`, `pandas`, `sqlalchemy`, `psycopg2-binary`, `python-dotenv`, `anthropic`, `fastapi`, `uvicorn`, `pytest`, `jupyter`)
-- [ ] Notebook `01_exploracao_api.ipynb`: testar `/deputados`, `/partidos`, `/proposicoes`, `/votacoes`, `/votacoes/{id}/votos`, `/deputados/{id}/despesas` e anotar os campos que ficam e os que saem, além das hipóteses de perguntas · commit `docs: exploracao da API`
+- [x] Criar o repositório `radar-legislativo` no GitHub (público) e clonar no VS Code
+- [x] `.gitignore` e `.env.example` **antes** de qualquer chave existir · commit `chore: estrutura inicial, gitignore e env example`
+- [x] `python -m venv .venv` e `requirements.txt` (`requests`, `pandas`, `sqlalchemy`, `psycopg2-binary`, `python-dotenv`, `anthropic`, `fastapi`, `uvicorn`, `pytest`, `jupyter`)
+- [x] Notebook `01_exploracao_api.ipynb`: testar `/deputados`, `/partidos`, `/proposicoes`, `/votacoes`, `/votacoes/{id}/votos`, `/deputados/{id}/despesas` e anotar os campos que ficam e os que saem, além das hipóteses de perguntas · commit `docs: exploracao da API`
 - [ ] `api_client.py`: sessão, retry com backoff e paginação por `links.next` · commit `feat: cliente da API com paginacao e retry`
 - [ ] `extract.py`: grava o bruto por entidade e data · commit `feat: extracao bruta para data/raw`
 - [ ] Rodar com 7 dias e conferir arquivos e contagens
