@@ -105,14 +105,14 @@ def get_all(path, params):
 | Entidade | Endpoint | Filtros | Observações (testado em 29/11/2026) |
 |---|---|---|---|
 | Partidos | `GET /partidos` | `itens=100` | ~22 partidos |
-| Deputados | `GET /deputados` | `idLegislatura=57` | 513 em exercício; traz `siglaPartido` e `uriPartido` |
-| Proposições | `GET /proposicoes` | `dataApresentacaoInicio`, `dataApresentacaoFim` | ~7.000 em 30 dias (todos os tipos) |
+| Deputados | `GET /deputados` | `idLegislatura=57` | **878** registros, não 513: o filtro traz todo mundo com mandato em algum momento da legislatura (titulares + suplentes que assumiram), não só quem está em exercício agora. Útil para não ter FK órfã quando um suplente aparece em `votos`/`autores`; traz `siglaPartido` e `uriPartido` |
+| Proposições | `GET /proposicoes` | `dataApresentacaoInicio`, `dataApresentacaoFim` | 1.678 em 7 dias (~7.200/30 dias, bate com a estimativa; todos os tipos) |
 | Proposição (detalhe) | `GET /proposicoes/{id}` | | `statusProposicao`, `urlInteiroTeor`, `keywords`, `ementaDetalhada`. Só para os tipos relevantes (~600 em 30 dias) |
 | Autores | `GET /proposicoes/{id}/autores` | | `uri` do deputado (extrair o id), `proponente`, `ordemAssinatura` |
 | Temas oficiais | `GET /proposicoes/{id}/temas` | | Classificação da própria Câmara; serve de base para comparar com a IA |
-| Votações | `GET /votacoes` | `dataInicio`, `dataFim` | ~1.900 em 30 dias. **O intervalo máximo é de 3 meses** (dá erro 400 acima disso) |
+| Votações | `GET /votacoes` | `dataInicio`, `dataFim` | 288 em 7 dias (semana mais fraca que a média). **O intervalo máximo é de 3 meses** (dá erro 400 acima disso) |
 | Votos | `GET /votacoes/{id}/votos` | | Só votações nominais têm votos; o resto volta com `dados: []` (normal) |
-| Despesas | `GET /deputados/{id}/despesas` | `ano`, `mes` | Uma chamada paginada por deputado por mês, ~513 × N |
+| Despesas | `GET /deputados/{id}/despesas` | `ano`, `mes` | Uma chamada paginada por deputado por mês, ~878 × N. Mês corrente vem vazio (notas ainda não lançadas) — usar o último mês fechado |
 
 Tipos relevantes para detalhe e IA: `PL, PLP, PEC, MPV, PDL` (dá para filtrar direto com `siglaTipo=PL,PLP,PEC,MPV,PDL`).
 

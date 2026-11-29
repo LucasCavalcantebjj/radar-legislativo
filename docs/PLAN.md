@@ -20,8 +20,8 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [x] `python -m venv .venv` e `requirements.txt` (`requests`, `pandas`, `sqlalchemy`, `psycopg2-binary`, `python-dotenv`, `anthropic`, `fastapi`, `uvicorn`, `pytest`, `jupyter`)
 - [x] Notebook `01_exploracao_api.ipynb`: testar `/deputados`, `/partidos`, `/proposicoes`, `/votacoes`, `/votacoes/{id}/votos`, `/deputados/{id}/despesas` e anotar os campos que ficam e os que saem, além das hipóteses de perguntas · commit `docs: exploracao da API`
 - [x] `api_client.py`: sessão, retry com backoff e paginação por `links.next` · commit `feat: cliente da API com paginacao e retry`
-- [ ] `extract.py`: grava o bruto por entidade e data · commit `feat: extracao bruta para data/raw`
-- [ ] Rodar com 7 dias e conferir arquivos e contagens
+- [x] `extract.py`: grava o bruto por entidade e data (partidos, deputados, proposições, votações) · commit `feat: extracao bruta para data/raw`
+- [x] Rodar com 7 dias e conferir arquivos e contagens
 
 **Pronto quando:** `python -m radar.pipeline --dias 7 --so-extracao` termina sem erro e `data/raw/` tem todas as entidades.
 
