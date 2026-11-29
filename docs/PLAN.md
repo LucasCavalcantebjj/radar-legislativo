@@ -1,0 +1,83 @@
+# PLAN: Radar Legislativo
+
+Entrega **terça, 15/12/2026**. Meta: **tudo pronto até domingo, 13/12**, deixando segunda e terça de folga. Ritmo esperado: 1 a 2 horas por dia. Cada bloco termina com algo rodando e commitado.
+Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.md).
+
+## Visão geral
+
+| # | Bloco | Datas | Etapa do guia | Resultado do bloco |
+|---|---|---|---|---|
+| 1 | Base e extração | dom 29/11 a ter 1/12 | 1 e 2 | JSON bruto de 7 dias em `data/raw/` |
+| 2 | Transformação, carga e 1º n8n | qua 2/12 a sex 4/12 | 3 (+ início da 5) | Supabase com 30 dias, n8n disparando o pipeline |
+| 3 | Camada de IA | sáb 5/12 a ter 8/12 | 4 | `tema_ia` e `resumo_ia` preenchidos, custo medido |
+| 4 | Alertas, documentação e pitch | qua 9/12 a dom 13/12 | 5 + entregáveis | Telegram funcionando, README, slides |
+| | Folga | seg 14/12 e ter 15/12 | | Revisão final e entrega |
+
+## Bloco 1: Base e extração (29/11 a 1/12)
+
+- [ ] Criar o repositório `radar-legislativo` no GitHub (público) e clonar no VS Code
+- [ ] `.gitignore` e `.env.example` **antes** de qualquer chave existir · commit `chore: estrutura inicial, gitignore e env example`
+- [ ] `python -m venv .venv` e `requirements.txt` (`requests`, `pandas`, `sqlalchemy`, `psycopg2-binary`, `python-dotenv`, `anthropic`, `fastapi`, `uvicorn`, `pytest`, `jupyter`)
+- [ ] Notebook `01_exploracao_api.ipynb`: testar `/deputados`, `/partidos`, `/proposicoes`, `/votacoes`, `/votacoes/{id}/votos`, `/deputados/{id}/despesas` e anotar os campos que ficam e os que saem, além das hipóteses de perguntas · commit `docs: exploracao da API`
+- [ ] `api_client.py`: sessão, retry com backoff e paginação por `links.next` · commit `feat: cliente da API com paginacao e retry`
+- [ ] `extract.py`: grava o bruto por entidade e data · commit `feat: extracao bruta para data/raw`
+- [ ] Rodar com 7 dias e conferir arquivos e contagens
+
+**Pronto quando:** `python -m radar.pipeline --dias 7 --so-extracao` termina sem erro e `data/raw/` tem todas as entidades.
+
+## Bloco 2: Transformação, carga e primeiro n8n (2/12 a 4/12)
+
+- [ ] Supabase: criar o projeto e rodar `sql/001_schema.sql` no SQL Editor · commit `feat: schema dimensional`
+- [ ] `transform.py` e `validate.py` com as regras do SPEC §5 · commit `feat: transformacao e validacoes com pandas`
+- [ ] `tests/test_validate.py` · commit `test: regras de validacao`
+- [ ] `load.py` com upsert via staging · commit `feat: carga idempotente no supabase`
+- [ ] `pipeline.py` com CLI (`--dias`, `--inicio/--fim`, `--incremental`, `--reprocessar`)
+- [ ] Rodar com 7 dias, depois rodar **de novo** e confirmar que nada duplicou
+- [ ] Subir para **30 dias** (`--dias 30`, que conta para trás a partir do dia em que rodar)
+- [ ] `docker-compose.yml` + `runner_api.py`: n8n local chamando `POST /run` manualmente, com print da primeira execução · commit `feat: runner http e docker compose do n8n`
+- [ ] Rodar as queries de indicadores 1 a 5 (sem tema ainda) e salvar prints
+
+**Pronto quando:** o banco tem 30 dias, a segunda carga não duplica e o n8n dispara o pipeline.
+
+## Bloco 3: Camada de IA (5/12 a 8/12)
+
+- [ ] Criar a chave em console.anthropic.com, colocar no `.env` e carregar uns US$ 5 de crédito
+- [ ] `temas.py` e `enrich_ia.py` com tool use forçado (SPEC §8) · commit `feat: classificacao e resumo com claude`
+- [ ] **Teste de custo:** `--so-ia --limite 10`, ler `ia_execucoes` e projetar o custo de ~600 proposições/mês · commit `docs: medicao de custo da IA`
+- [ ] Revisar os 10 resultados à mão e ajustar o prompt se o tema ou a relevância estiverem estranhos · registrar versões em `docs/prompts.md`
+- [ ] Rodar para todas as relevantes dos 30 dias
+- [ ] Comparar com `temas_camara` numa amostra de 30 (SPEC §8.5)
+- [ ] Query "proposições por tema por semana" já com `tema_ia`, com print
+
+**Pronto quando:** 100% das relevantes têm tema e resumo, e o custo está documentado.
+
+## Bloco 4: Alertas, documentação e pitch (9/12 a 13/12)
+
+- [ ] Bot do Telegram (BotFather), descobrir o `chat_id` e configurar as credenciais no n8n
+- [ ] `wf_alerta_telegram` com o tema da IA na mensagem e print do alerta chegando no celular
+- [ ] `wf_ingestao_diaria` com Schedule às 06h chamando runner e alerta, deixando rodar pelo menos 1 manhã com o PC ligado (print da execução)
+- [ ] Exportar os workflows para `n8n/*.json`, sem credenciais · commit `feat: workflows n8n exportados`
+- [ ] (Opcional) `wf_resumo_semanal` por email
+- [ ] Diagrama no Excalidraw (`docs/diagrama.png`)
+- [ ] README: problema, solução, diagrama, modelo de tabelas, decisões e porquês, prompts, custo, como rodar, prints e link do Supabase em modo leitura · commit `docs: readme completo`
+- [ ] **12 e 13/12:** pitch de 6 slides: (1) problema da Bússola, (2) a solução em uma imagem, (3) demo do banco, (4) demo da IA com alerta, (5) números (volume, custo, tempo de alerta), (6) próximos passos
+- [ ] Teste final: clonar o repositório numa pasta limpa e seguir o README do zero
+
+**Pronto quando:** checklist de entregáveis abaixo 100%.
+
+## Checklist de entregáveis
+
+- [ ] Repositório GitHub com pipeline, README e instruções
+- [ ] Commits frequentes e descritivos (meta: 25+)
+- [ ] `.gitignore` correto e nenhuma chave no histórico
+- [ ] `requirements.txt`
+- [ ] Supabase com ≥ 30 dias e link de leitura no README
+- [ ] Workflow n8n `.json` no repositório + print de execução bem-sucedida
+- [ ] Diagrama, modelo de tabelas, decisões e prompts documentados
+- [ ] Apresentação de até 6 slides
+
+## Se atrasar (ordem de corte)
+1. Corta primeiro o email semanal (opcional).
+2. Depois a comparação IA × temas da Câmara (substituir por 3 exemplos).
+3. Despesas com 30 dias para todos os deputados → reduzir para o último mês fechado.
+4. **Nunca cortar:** n8n funcionando, tema no alerta, README.
