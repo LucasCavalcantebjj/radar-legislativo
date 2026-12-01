@@ -27,14 +27,14 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 ## Bloco 2: Transformação, carga e primeiro n8n (2/12 a 4/12)
 
-- [ ] Supabase: criar o projeto e rodar `sql/001_schema.sql` no SQL Editor (camada prata) · commit `feat: schema dimensional`
-- [ ] `transform.py` e `validate.py` com as regras do SPEC §5 · commit `feat: transformacao e validacoes com pandas`
-- [ ] `tests/test_validate.py` · commit `test: regras de validacao`
-- [ ] `load.py` com upsert via staging · commit `feat: carga idempotente no supabase`
-- [ ] `pipeline.py` com CLI (`--dias`, `--inicio/--fim`, `--incremental`, `--reprocessar`)
-- [ ] Rodar com 7 dias, depois rodar **de novo** e confirmar que nada duplicou
-- [ ] Subir para **30 dias** (`--dias 30`, que conta para trás a partir do dia em que rodar)
-- [ ] `docker-compose.yml` + `runner_api.py`: n8n local chamando `POST /run` manualmente, com print da primeira execução · commit `feat: runner http e docker compose do n8n`
+- [x] Supabase: criar o projeto e rodar `sql/001_schema.sql` no SQL Editor (camada prata) · commit `feat: schema dimensional`
+- [x] `transform.py` e `validate.py` com as regras do SPEC §5 · commit `feat: transformacao e validacoes com pandas`
+- [x] `tests/test_validate.py` · commit `test: regras de validacao`
+- [x] `load.py` com upsert via staging · commit `feat: carga idempotente no supabase`
+- [x] `pipeline.py` com CLI (`--dias`, `--inicio/--fim`, `--incremental`, `--reprocessar`) · commit `feat: orquestracao do pipeline via CLI`
+- [x] Rodar com 7 dias, depois rodar **de novo** e confirmar que nada duplicou (testado via `--reprocessar` contra o Supabase real, duas vezes, mesma contagem; `tema_ia` setado à mão sobreviveu à re-carga)
+- [ ] Subir para **30 dias** (`--dias 30`, que conta para trás a partir do dia em que rodar) — **pendente: estimativa de chamadas à API, ver conversa**
+- [ ] `docker-compose.yml` + `runner_api.py`: n8n local chamando `POST /run` manualmente, com print da primeira execução · commit `feat: runner http e docker compose do n8n` — **pendente: Docker Desktop não instalado**
 - [ ] Rodar as queries de indicadores 1 a 5 (camada ouro, sem tema ainda) e salvar prints
 
 **Pronto quando:** o banco tem 30 dias, a segunda carga não duplica e o n8n dispara o pipeline.
