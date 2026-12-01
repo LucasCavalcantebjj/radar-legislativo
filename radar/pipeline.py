@@ -1,0 +1,215 @@
+import argparse
+import json
+import logging
+import uuid
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from radar import api_client, config, extract, load, transform, validate
+
+logger = logging.getLogger(__name__)
+
+
+def _ler_json(caminho: Path) -> Any:
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
+def _pagina_mais_recente(dir_raw: Path, entidade: str) -> Path | None:
+    arquivos = list((dir_raw / entidade).rglob("pagina_0001.json"))
+    if not arquivos:
+        return None
+    return max(arquivos, key=lambda p: p.stat().st_mtime)
+
+
+def _ultimo_mes_fechado(referencia: date) -> tuple[int, int]:
+    primeiro_dia_do_mes = referencia.replace(day=1)
+    mes_anterior = primeiro_dia_do_mes - timedelta(days=1)
+    return mes_anterior.year, mes_anterior.month
+
+
+def extrair(execucao_id: str, data_inicio: date, data_fim: date, dir_raw: Path = extract.DIR_RAW) -> None:
+    sessao = api_client.criar_sessao()
+    extract.extrair_partidos(sessao, execucao_id, data_fim, dir_raw)
+    caminho_deputados = extract.extrair_deputados(sessao, execucao_id, data_fim, dir_raw)
+    caminho_proposicoes = extract.extrair_proposicoes(sessao, execucao_id, data_inicio, data_fim, dir_raw)
+    caminho_votacoes = extract.extrair_votacoes(sessao, execucao_id, data_inicio, data_fim, dir_raw)
+
+    relevantes = extract.filtrar_tipos_relevantes(_ler_json(caminho_proposicoes))
+    for proposicao in relevantes:
+        extract.extrair_proposicao_detalhe(sessao, proposicao["id"], dir_raw)
+        extract.extrair_proposicao_autores(sessao, proposicao["id"], dir_raw)
+        extract.extrair_proposicao_temas(sessao, proposicao["id"], dir_raw)
+
+    for votacao in _ler_json(caminho_votacoes):
+        extract.extrair_votos(sessao, votacao["id"], dir_raw)
+
+    ano_fechado, mes_fechado = _ultimo_mes_fechado(data_fim)
+    for deputado in _ler_json(caminho_deputados):
+        extract.extrair_despesas(sessao, deputado["id"], ano_fechado, mes_fechado, dir_raw)
+
+
+def _transformar_e_carregar_partidos(engine, dir_raw: Path) -> tuple[pd.DataFrame | None, dict[str, Any]]:
+    caminho = _pagina_mais_recente(dir_raw, "partidos")
+    if not caminho:
+        return None, {}
+    df = transform.transformar_partidos(_ler_json(caminho))
+    load.carregar_partidos(engine, df)
+    return df, {"linhas_carregadas": len(df)}
+
+
+def _transformar_e_carregar_deputados(
+    engine, dir_raw: Path, partidos_df: pd.DataFrame | None
+) -> tuple[pd.DataFrame | None, dict[str, Any]]:
+    caminho = _pagina_mais_recente(dir_raw, "deputados")
+    if not caminho:
+        return None, {}
+    df = transform.transformar_deputados(_ler_json(caminho))
+    df, descartados = validate.deduplicar_por_pk(df, pk="id_deputado")
+
+    ids_partidos_existentes = set(partidos_df["id_partido"]) if partidos_df is not None else set()
+    placeholders = validate.completar_partidos_ausentes(df, ids_partidos_existentes)
+    if not placeholders.empty:
+        logger.warning("Partidos extintos sem registro em /partidos, inserindo placeholder: %s", placeholders["id_partido"].tolist())
+        load.carregar_partidos(engine, placeholders)
+
+    load.carregar_deputados(engine, df)
+    return df, {"linhas_carregadas": len(df), "descartadas_duplicadas_ou_nulas": descartados}
+
+
+def _transformar_e_carregar_proposicoes(engine, dir_raw: Path) -> dict[str, Any]:
+    caminho_listagem = _pagina_mais_recente(dir_raw, "proposicoes")
+    if not caminho_listagem:
+        return {}
+    relevantes_ids = [p["id"] for p in extract.filtrar_tipos_relevantes(_ler_json(caminho_listagem))]
+
+    detalhes, temas_por_id, autores_dfs = [], {}, []
+    for id_prop in relevantes_ids:
+        caminho_detalhe = dir_raw / "proposicoes_detalhe" / f"{id_prop}.json"
+        if caminho_detalhe.exists():
+            detalhes.append(_ler_json(caminho_detalhe))
+
+        caminho_temas = dir_raw / "proposicoes_temas" / f"{id_prop}.json"
+        if caminho_temas.exists():
+            temas_por_id[id_prop] = [t["tema"] for t in _ler_json(caminho_temas)]
+
+        caminho_autores = dir_raw / "proposicoes_autores" / f"{id_prop}.json"
+        if caminho_autores.exists():
+            autores_dfs.append(transform.transformar_proposicao_autores(_ler_json(caminho_autores), id_prop))
+
+    resumo: dict[str, Any] = {}
+    if detalhes:
+        df_prop, resumo_validacao = validate.validar_proposicoes(transform.transformar_proposicoes(detalhes, temas_por_id))
+        load.carregar_proposicoes(engine, df_prop)
+        resumo["proposicoes"] = resumo_validacao
+
+    if autores_dfs:
+        df_autores = pd.concat(autores_dfs, ignore_index=True)
+        load.carregar_proposicao_autores(engine, df_autores)
+        resumo["proposicao_autores"] = {"linhas_carregadas": len(df_autores)}
+
+    return resumo
+
+
+def _transformar_e_carregar_votacoes_e_votos(
+    engine, dir_raw: Path, deputados_df: pd.DataFrame | None
+) -> dict[str, Any]:
+    caminho_vot = _pagina_mais_recente(dir_raw, "votacoes")
+    if not caminho_vot:
+        return {}
+
+    dados_vot = _ler_json(caminho_vot)
+    df_vot, resumo_vot = validate.validar_votacoes(transform.transformar_votacoes(dados_vot))
+    load.carregar_votacoes(engine, df_vot)
+
+    votos_dfs = []
+    for votacao in dados_vot:
+        caminho_votos = dir_raw / "votos" / f"{votacao['id']}.json"
+        if caminho_votos.exists():
+            dados_votos = _ler_json(caminho_votos)
+            if dados_votos:
+                votos_dfs.append(transform.transformar_votos(dados_votos, votacao["id"]))
+
+    resumo: dict[str, Any] = {"votacoes": resumo_vot}
+    if votos_dfs:
+        df_votos = pd.concat(votos_dfs, ignore_index=True)
+        if deputados_df is not None:
+            orfaos = validate.encontrar_deputados_orfaos(df_votos, deputados_df)
+            if orfaos:
+                logger.warning("Deputados orfaos em votos (nao resolvido em --reprocessar, sem API): %s", orfaos)
+        load.carregar_votos(engine, df_votos)
+        resumo["votos"] = {"linhas_carregadas": len(df_votos)}
+
+    return resumo
+
+
+def _transformar_e_carregar_despesas(engine, dir_raw: Path) -> dict[str, Any]:
+    dir_despesas = dir_raw / "despesas"
+    if not dir_despesas.exists():
+        return {}
+
+    despesas_dfs = []
+    for pasta_mes in dir_despesas.iterdir():
+        for arquivo in pasta_mes.glob("*.json"):
+            despesas_dfs.append(transform.transformar_despesas(_ler_json(arquivo), id_deputado=int(arquivo.stem)))
+
+    if not despesas_dfs:
+        return {}
+
+    df_despesas, resumo = validate.validar_despesas(pd.concat(despesas_dfs, ignore_index=True))
+    load.carregar_despesas(engine, df_despesas)
+    return {"despesas": resumo}
+
+
+def reprocessar(engine, dir_raw: Path = extract.DIR_RAW) -> dict[str, Any]:
+    """Transforma e carrega a partir do raw em disco, sem chamar a API da Camara."""
+    partidos_df, resumo_partidos = _transformar_e_carregar_partidos(engine, dir_raw)
+    resumo: dict[str, Any] = {"partidos": resumo_partidos}
+
+    deputados_df, resumo_deputados = _transformar_e_carregar_deputados(engine, dir_raw, partidos_df)
+    resumo["deputados"] = resumo_deputados
+
+    resumo.update(_transformar_e_carregar_proposicoes(engine, dir_raw))
+    resumo.update(_transformar_e_carregar_votacoes_e_votos(engine, dir_raw, deputados_df))
+    resumo.update(_transformar_e_carregar_despesas(engine, dir_raw))
+    return resumo
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    parser = argparse.ArgumentParser(description="Pipeline do Radar Legislativo")
+    parser.add_argument("--dias", type=int, help="Extrai e carrega os ultimos N dias")
+    parser.add_argument("--inicio", type=str, help="Data de inicio (AAAA-MM-DD)")
+    parser.add_argument("--fim", type=str, help="Data de fim (AAAA-MM-DD)")
+    parser.add_argument("--incremental", action="store_true", help="Usa a ultima execucao registrada como inicio")
+    parser.add_argument("--reprocessar", action="store_true", help="Transforma e carrega o raw existente, sem API")
+    args = parser.parse_args()
+
+    engine = load.criar_engine(config.DATABASE_URL)
+    execucao_id = uuid.uuid4().hex[:8]
+    hoje = date.today()
+
+    if args.reprocessar:
+        resumo = reprocessar(engine)
+    else:
+        if args.dias:
+            data_inicio, data_fim = hoje - timedelta(days=args.dias), hoje
+        elif args.inicio and args.fim:
+            data_inicio, data_fim = date.fromisoformat(args.inicio), date.fromisoformat(args.fim)
+        elif args.incremental:
+            raise NotImplementedError("--incremental depende de pipeline_execucoes; implementar no Bloco 2 (n8n)")
+        else:
+            parser.error("informe --dias, --inicio/--fim, --incremental ou --reprocessar")
+            return
+
+        extrair(execucao_id, data_inicio, data_fim)
+        resumo = reprocessar(engine)
+
+    logger.info("Resumo da execucao %s: %s", execucao_id, resumo)
+    load.registrar_execucao(engine, status="sucesso", data_inicio=hoje, data_fim=hoje, detalhes=resumo)
+
+
+if __name__ == "__main__":
+    main()
