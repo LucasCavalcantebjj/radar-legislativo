@@ -79,13 +79,13 @@ def _transformar_e_carregar_deputados(
     return df, {"linhas_carregadas": len(df), "descartadas_duplicadas_ou_nulas": descartados}
 
 
-def _transformar_e_carregar_proposicoes(engine, dir_raw: Path) -> dict[str, Any]:
+def _transformar_e_carregar_proposicoes(engine, dir_raw: Path, deputados_df: pd.DataFrame | None) -> dict[str, Any]:
     caminho_listagem = _pagina_mais_recente(dir_raw, "proposicoes")
     if not caminho_listagem:
         return {}
     relevantes_ids = [p["id"] for p in extract.filtrar_tipos_relevantes(_ler_json(caminho_listagem))]
 
-    detalhes, temas_por_id, autores_dfs = [], {}, []
+    detalhes, temas_por_id, autores_dfs, autores_raw = [], {}, [], []
     for id_prop in relevantes_ids:
         caminho_detalhe = dir_raw / "proposicoes_detalhe" / f"{id_prop}.json"
         if caminho_detalhe.exists():
@@ -97,7 +97,9 @@ def _transformar_e_carregar_proposicoes(engine, dir_raw: Path) -> dict[str, Any]
 
         caminho_autores = dir_raw / "proposicoes_autores" / f"{id_prop}.json"
         if caminho_autores.exists():
-            autores_dfs.append(transform.transformar_proposicao_autores(_ler_json(caminho_autores), id_prop))
+            dados_autores = _ler_json(caminho_autores)
+            autores_raw.extend(dados_autores)
+            autores_dfs.append(transform.transformar_proposicao_autores(dados_autores, id_prop))
 
     resumo: dict[str, Any] = {}
     if detalhes:
@@ -106,6 +108,12 @@ def _transformar_e_carregar_proposicoes(engine, dir_raw: Path) -> dict[str, Any]
         resumo["proposicoes"] = resumo_validacao
 
     if autores_dfs:
+        ids_existentes = set(deputados_df["id_deputado"]) if deputados_df is not None else set()
+        faltantes = validate.deputados_faltantes_de_autores(autores_raw, ids_existentes)
+        if not faltantes.empty:
+            logger.warning("Autores fora da legislatura 57, inserindo linha minima: %s", faltantes["id_deputado"].tolist())
+            load.carregar_deputados(engine, faltantes)
+
         df_autores = pd.concat(autores_dfs, ignore_index=True)
         load.carregar_proposicao_autores(engine, df_autores)
         resumo["proposicao_autores"] = {"linhas_carregadas": len(df_autores)}
@@ -114,7 +122,7 @@ def _transformar_e_carregar_proposicoes(engine, dir_raw: Path) -> dict[str, Any]
 
 
 def _transformar_e_carregar_votacoes_e_votos(
-    engine, dir_raw: Path, deputados_df: pd.DataFrame | None
+    engine, dir_raw: Path, deputados_df: pd.DataFrame | None, partidos_df: pd.DataFrame | None
 ) -> dict[str, Any]:
     caminho_vot = _pagina_mais_recente(dir_raw, "votacoes")
     if not caminho_vot:
@@ -124,21 +132,28 @@ def _transformar_e_carregar_votacoes_e_votos(
     df_vot, resumo_vot = validate.validar_votacoes(transform.transformar_votacoes(dados_vot))
     load.carregar_votacoes(engine, df_vot)
 
-    votos_dfs = []
+    votos_dfs, todos_votos_raw = [], []
     for votacao in dados_vot:
         caminho_votos = dir_raw / "votos" / f"{votacao['id']}.json"
         if caminho_votos.exists():
             dados_votos = _ler_json(caminho_votos)
             if dados_votos:
+                todos_votos_raw.extend(dados_votos)
                 votos_dfs.append(transform.transformar_votos(dados_votos, votacao["id"]))
 
     resumo: dict[str, Any] = {"votacoes": resumo_vot}
     if votos_dfs:
+        ids_existentes = set(deputados_df["id_deputado"]) if deputados_df is not None else set()
+        faltantes = validate.deputados_de_votos_ausentes(todos_votos_raw, ids_existentes)
+        if not faltantes.empty:
+            logger.warning("Deputados orfaos em votos, inserindo linha completa: %s", faltantes["id_deputado"].tolist())
+            ids_partidos_existentes = set(partidos_df["id_partido"]) if partidos_df is not None else set()
+            partidos_faltantes = validate.completar_partidos_ausentes(faltantes, ids_partidos_existentes)
+            if not partidos_faltantes.empty:
+                load.carregar_partidos(engine, partidos_faltantes)
+            load.carregar_deputados(engine, faltantes)
+
         df_votos = pd.concat(votos_dfs, ignore_index=True)
-        if deputados_df is not None:
-            orfaos = validate.encontrar_deputados_orfaos(df_votos, deputados_df)
-            if orfaos:
-                logger.warning("Deputados orfaos em votos (nao resolvido em --reprocessar, sem API): %s", orfaos)
         load.carregar_votos(engine, df_votos)
         resumo["votos"] = {"linhas_carregadas": len(df_votos)}
 
@@ -171,8 +186,8 @@ def reprocessar(engine, dir_raw: Path = extract.DIR_RAW) -> dict[str, Any]:
     deputados_df, resumo_deputados = _transformar_e_carregar_deputados(engine, dir_raw, partidos_df)
     resumo["deputados"] = resumo_deputados
 
-    resumo.update(_transformar_e_carregar_proposicoes(engine, dir_raw))
-    resumo.update(_transformar_e_carregar_votacoes_e_votos(engine, dir_raw, deputados_df))
+    resumo.update(_transformar_e_carregar_proposicoes(engine, dir_raw, deputados_df))
+    resumo.update(_transformar_e_carregar_votacoes_e_votos(engine, dir_raw, deputados_df, partidos_df))
     resumo.update(_transformar_e_carregar_despesas(engine, dir_raw))
     return resumo
 

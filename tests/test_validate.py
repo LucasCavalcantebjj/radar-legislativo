@@ -102,3 +102,51 @@ def test_completar_partidos_ausentes_sem_faltantes_retorna_vazio():
     faltantes = validate.completar_partidos_ausentes(deputados, partidos_existentes_ids={37906})
 
     assert faltantes.empty
+
+
+def test_deputados_faltantes_de_autores_cria_linha_minima():
+    dados_autores = [
+        {"uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/78", "nome": "Fulano Antigo"},
+        {"uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/1", "nome": "Ja Existe"},
+    ]
+
+    faltantes = validate.deputados_faltantes_de_autores(dados_autores, ids_existentes={1})
+
+    assert faltantes["id_deputado"].tolist() == [78]
+    assert faltantes.iloc[0]["nome"] == "Fulano Antigo"
+    assert pd.isna(faltantes.iloc[0]["id_partido"])
+
+
+def test_deputados_faltantes_de_autores_sem_faltantes_retorna_vazio():
+    dados_autores = [{"uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/1", "nome": "X"}]
+
+    faltantes = validate.deputados_faltantes_de_autores(dados_autores, ids_existentes={1})
+
+    assert faltantes.empty
+
+
+def test_deputados_de_votos_ausentes_monta_linha_completa_a_partir_do_deputado_():
+    dados_votos = [{
+        "tipoVoto": "Sim", "dataRegistroVoto": "2026-11-25T17:35:27",
+        "deputado_": {
+            "id": 999, "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/999",
+            "nome": "Fulano", "siglaPartido": "PL",
+            "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/37906",
+            "siglaUf": "MT", "idLegislatura": 57, "urlFoto": "https://foto", "email": None,
+        },
+    }]
+
+    faltantes = validate.deputados_de_votos_ausentes(dados_votos, ids_existentes=set())
+
+    assert faltantes.iloc[0]["id_deputado"] == 999
+    assert faltantes.iloc[0]["id_partido"] == 37906
+    assert faltantes.iloc[0]["sigla_uf"] == "MT"
+
+
+def test_deputados_de_votos_ausentes_sem_faltantes_retorna_vazio():
+    dados_votos = [{"tipoVoto": "Sim", "dataRegistroVoto": "x",
+                    "deputado_": {"id": 1, "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/1"}}]
+
+    faltantes = validate.deputados_de_votos_ausentes(dados_votos, ids_existentes={1})
+
+    assert faltantes.empty

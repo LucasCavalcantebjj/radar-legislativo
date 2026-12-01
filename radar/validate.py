@@ -58,6 +58,49 @@ def encontrar_deputados_orfaos(votos: pd.DataFrame, deputados_existentes: pd.Dat
     return sorted(ids_votos - ids_existentes)
 
 
+_COLUNAS_DEPUTADOS = ["id_deputado", "nome", "id_partido", "sigla_partido", "sigla_uf", "id_legislatura", "url_foto", "email"]
+
+
+def deputados_faltantes_de_autores(dados_autores: list[dict], ids_existentes: set[int]) -> pd.DataFrame:
+    """/proposicoes/{id}/autores so tem uri+nome: autores fora da legislatura 57 viram
+    linha minima na dimensao (partido/uf ficam nulos), em vez de quebrar a FK (confirmado 01/12/2026)."""
+    vistos: set[int] = set()
+    linhas = []
+    for autor in dados_autores:
+        id_dep = int(autor["uri"].rstrip("/").split("/")[-1])
+        if id_dep in ids_existentes or id_dep in vistos:
+            continue
+        vistos.add(id_dep)
+        linhas.append({
+            "id_deputado": id_dep, "nome": autor["nome"], "id_partido": None,
+            "sigla_partido": None, "sigla_uf": None, "id_legislatura": None,
+            "url_foto": None, "email": None,
+        })
+    df = pd.DataFrame(linhas, columns=_COLUNAS_DEPUTADOS)
+    if not df.empty:
+        # Int64 nullable: coluna so-nula ficaria "object"/TEXT no to_sql e quebraria a FK (id_partido e integer).
+        df["id_partido"] = df["id_partido"].astype("Int64")
+        df["id_legislatura"] = df["id_legislatura"].astype("Int64")
+    return df
+
+
+def deputados_de_votos_ausentes(dados_votos: list[dict], ids_existentes: set[int]) -> pd.DataFrame:
+    """votos traz o objeto deputado_ completo, então dá para montar uma linha cheia (nao so placeholder)."""
+    from radar import transform
+
+    vistos: set[int] = set()
+    completos = []
+    for voto in dados_votos:
+        deputado = voto["deputado_"]
+        if deputado["id"] in ids_existentes or deputado["id"] in vistos:
+            continue
+        vistos.add(deputado["id"])
+        completos.append(deputado)
+    if not completos:
+        return pd.DataFrame(columns=_COLUNAS_DEPUTADOS)
+    return transform.transformar_deputados(completos)
+
+
 def completar_partidos_ausentes(deputados: pd.DataFrame, partidos_existentes_ids: set[int]) -> pd.DataFrame:
     """Partidos extintos saem de /deputados mas nao aparecem mais em /partidos.
     Sem placeholder, a FK deputados.id_partido quebra a carga (confirmado em 01/12/2026)."""
