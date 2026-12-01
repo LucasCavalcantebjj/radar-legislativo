@@ -39,7 +39,7 @@ Construir um **pipeline de ETL com IA, automatizado e versionado**, que todo dia
 ### Dentro do escopo (MVP para 15/12)
 - **R1. Extração** com `requests`: paginação até o fim, `try/except` com retry, JSON bruto salvo em disco antes de qualquer transformação.
 - **R2. Transformação** com Pandas: nulos em campos obrigatórios, datas em range válido, valores monetários coerentes, deduplicação.
-- **R3. Modelo dimensional** no Supabase: fatos `proposicoes`, `votacoes`, `votos`, `despesas`; dimensões `deputados`, `partidos`; ponte `proposicao_autores`.
+- **R3. Pipeline em camadas (bronze/prata/ouro)**: bronze é o JSON bruto em `data/raw/`; prata é o modelo dimensional no Supabase (fatos `proposicoes`, `votacoes`, `votos`, `despesas`; dimensões `deputados`, `partidos`; ponte `proposicao_autores`); ouro são as views de indicadores em `sql/010_indicadores.sql`.
 - **R4. Volume mínimo**: pelo menos **30 dias** de dados no banco (começando por 7).
 - **R5. Camada de IA** com Claude Haiku: para cada proposição relevante (PL, PLP, PEC, MPV, PDL), uma chamada que devolve `tema` (de uma lista fixa), `resumo_executivo` (até 3 linhas) e `relevancia` (alta, média, baixa). Custo medido e registrado.
 - **R6. A IA muda a saída** (sem "teatro de IA"): o tema e o resumo aparecem no alerta do Telegram e no resumo semanal.
@@ -63,6 +63,7 @@ Construir um **pipeline de ETL com IA, automatizado e versionado**, que todo dia
 | Orquestração | n8n self-hosted via Docker | Preferência do autor; o cron das 06h só dispara com o PC ligado, e para a apresentação basta o print de uma execução |
 | Ambiente de dev | VS Code, scripts `.py` e um notebook de exploração | |
 | Filtro de IA | Só tipos PL, PLP, PEC, MPV, PDL | Em 30 dias entram ~7.000 proposições, mas ~6.400 são requerimentos e afins (ex: "voto de louvor"). Os tipos relevantes são ~600, o que mantém custo e ruído baixos |
+| Camadas do ETL | Nomenclatura medalhão (bronze/prata/ouro) | Organiza o pipeline em etapas claras para o README e o pitch; ouro é só `CREATE VIEW` sobre a prata, sem job de carga extra |
 
 ## 6. Métricas de sucesso
 

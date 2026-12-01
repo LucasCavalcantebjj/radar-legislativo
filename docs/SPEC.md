@@ -12,13 +12,23 @@ Especificação técnica do pipeline. O *porquê* está no [PRD.md](PRD.md), e a
 API Câmara ──► extract.py ──► data/raw/*.json ──► transform.py ──► load.py ──► Supabase (Postgres)
  (requests,      (paginação,     (imutável,         (Pandas,         (SQLAlchemy,       │
   retry)          retry)          por data)          validação)       upsert)           │
+                     BRONZE                             PRATA (fatos/dimensões + IA)   │
                                                                                       ▼
                                                      enrich_ia.py ◄── proposições sem tema
                                                      (Claude Haiku) ──► tema, resumo, relevância
+                                                                                      │
+                                                                                      ▼
+                                                          sql/010_indicadores.sql (views)
+                                                                     OURO
 ```
 
+Camadas (nomenclatura medalhão, para organizar o pipeline e o README):
+- **Bronze** (`data/raw/*.json`): cópia fiel da resposta da API, sem nenhuma transformação. Produzida por `extract.py`.
+- **Prata** (tabelas de `sql/001_schema.sql` no Supabase): dados validados, tipados, deduplicados e modelados em fatos/dimensões, já com as colunas `*_ia` preenchidas depois do enrich. Produzida por `transform.py` + `validate.py` + `load.py` (e `enrich_ia.py` atualiza a prata, não cria uma camada nova).
+- **Ouro** (`sql/010_indicadores.sql`, views): agregações prontas para responder às perguntas de negócio do PRD (proposições por tema, presença por partido, deputados mais ativos, cota parlamentar) e para alimentar o alerta do Telegram. É só `CREATE VIEW` sobre a prata — nenhuma tabela ou job de carga novo, pra manter a idempotência simples.
+
 Princípios:
-- **Bruto primeiro.** A extração só grava JSON; a transformação nunca chama a API.
+- **Bruto primeiro.** A extração só grava JSON (bronze); a transformação nunca chama a API.
 - **Idempotente.** Toda carga é `INSERT ... ON CONFLICT DO UPDATE`, então rodar duas vezes não duplica.
 - **Incremental.** Cada execução lê a última data carregada (`pipeline_execucoes`) e busca daí para frente, com 2 dias de sobreposição.
 - **IA só no que falta.** `enrich_ia.py` processa apenas proposições relevantes com `tema_ia IS NULL`.
@@ -42,8 +52,8 @@ radar-legislativo/
 ├── notebooks/
 │   └── 01_exploracao_api.ipynb
 ├── sql/
-│   ├── 001_schema.sql
-│   └── 010_indicadores.sql
+│   ├── 001_schema.sql          # camada prata: fatos e dimensões
+│   └── 010_indicadores.sql     # camada ouro: views de indicadores
 ├── radar/
 │   ├── __init__.py
 │   ├── config.py               # lê .env
@@ -62,7 +72,7 @@ radar-legislativo/
 ├── tests/
 │   └── test_validate.py
 └── data/                       # no .gitignore
-    ├── raw/
+    ├── raw/                    # camada bronze
     └── logs/
 ```
 
@@ -117,7 +127,7 @@ def get_all(path, params, paginar=True):
 
 Tipos relevantes para detalhe e IA: `PL, PLP, PEC, MPV, PDL` (dá para filtrar direto com `siglaTipo=PL,PLP,PEC,MPV,PDL`).
 
-### 4.3 Armazenamento bruto
+### 4.3 Armazenamento bruto (camada bronze)
 ```
 data/raw/<entidade>/<AAAA-MM-DD>/<execucao_id>/pagina_0001.json   # partidos, deputados, proposicoes, votacoes
 data/raw/proposicoes_detalhe/<id>.json
@@ -149,7 +159,7 @@ Arquivos brutos nunca são editados. A transformação lê sempre a execução m
 
 Cada execução grava um resumo das validações (linhas lidas, descartadas por regra e carregadas) em `pipeline_execucoes.detalhes` (JSONB). Isso vira um print bom para o README.
 
-## 6. Modelo de dados (`sql/001_schema.sql`)
+## 6. Modelo de dados (`sql/001_schema.sql`, camada prata)
 
 ```sql
 -- Dimensões
@@ -365,7 +375,8 @@ Segunda às 07h: top 5 da semana (relevância alta, mais recentes) mais a contag
 
 Exportar cada workflow em `n8n/*.json` e **remover as credenciais** antes do commit (o n8n exporta só a referência, mas vale conferir).
 
-## 11. Queries de indicadores (`sql/010_indicadores.sql`)
+## 11. Queries de indicadores (`sql/010_indicadores.sql`, camada ouro)
+Cada indicador vira uma `CREATE VIEW` em cima das tabelas de prata — sem tabela nova, sem job de carga adicional, só leitura agregada.
 1. Proposições por tema por semana: `date_trunc('week', data_apresentacao), tema_ia, count(*)`.
 2. Presença por partido em votações nominais: `votos ⨝ deputados`, agrupado por `sigla_partido`, `count(*) / nº de votações nominais`.
 3. Orientação por partido: % de `Sim` por partido nas votações do plenário.

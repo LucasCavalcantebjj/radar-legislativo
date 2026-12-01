@@ -7,9 +7,9 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 | # | Bloco | Datas | Etapa do guia | Resultado do bloco |
 |---|---|---|---|---|
-| 1 | Base e extração | dom 29/11 a ter 1/12 | 1 e 2 | JSON bruto de 7 dias em `data/raw/` |
-| 2 | Transformação, carga e 1º n8n | qua 2/12 a sex 4/12 | 3 (+ início da 5) | Supabase com 30 dias, n8n disparando o pipeline |
-| 3 | Camada de IA | sáb 5/12 a ter 8/12 | 4 | `tema_ia` e `resumo_ia` preenchidos, custo medido |
+| 1 | Base e extração | dom 29/11 a ter 1/12 | 1 e 2 | JSON bruto de 7 dias em `data/raw/` (camada bronze) |
+| 2 | Transformação, carga e 1º n8n | qua 2/12 a sex 4/12 | 3 (+ início da 5) | Supabase com 30 dias (camada prata), n8n disparando o pipeline |
+| 3 | Camada de IA | sáb 5/12 a ter 8/12 | 4 | `tema_ia` e `resumo_ia` preenchidos na prata, custo medido |
 | 4 | Alertas, documentação e pitch | qua 9/12 a dom 13/12 | 5 + entregáveis | Telegram funcionando, README, slides |
 | | Folga | seg 14/12 e ter 15/12 | | Revisão final e entrega |
 
@@ -27,7 +27,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 ## Bloco 2: Transformação, carga e primeiro n8n (2/12 a 4/12)
 
-- [ ] Supabase: criar o projeto e rodar `sql/001_schema.sql` no SQL Editor · commit `feat: schema dimensional`
+- [ ] Supabase: criar o projeto e rodar `sql/001_schema.sql` no SQL Editor (camada prata) · commit `feat: schema dimensional`
 - [ ] `transform.py` e `validate.py` com as regras do SPEC §5 · commit `feat: transformacao e validacoes com pandas`
 - [ ] `tests/test_validate.py` · commit `test: regras de validacao`
 - [ ] `load.py` com upsert via staging · commit `feat: carga idempotente no supabase`
@@ -35,7 +35,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [ ] Rodar com 7 dias, depois rodar **de novo** e confirmar que nada duplicou
 - [ ] Subir para **30 dias** (`--dias 30`, que conta para trás a partir do dia em que rodar)
 - [ ] `docker-compose.yml` + `runner_api.py`: n8n local chamando `POST /run` manualmente, com print da primeira execução · commit `feat: runner http e docker compose do n8n`
-- [ ] Rodar as queries de indicadores 1 a 5 (sem tema ainda) e salvar prints
+- [ ] Rodar as queries de indicadores 1 a 5 (camada ouro, sem tema ainda) e salvar prints
 
 **Pronto quando:** o banco tem 30 dias, a segunda carga não duplica e o n8n dispara o pipeline.
 
