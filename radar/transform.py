@@ -6,7 +6,8 @@ import pandas as pd
 
 
 def _id_da_uri(uri: str | None) -> int | None:
-    if not uri:
+    """uri pode vir como float NaN (não str None) quando a coluna é mista, caso real em votacoes."""
+    if pd.isna(uri):
         return None
     return int(uri.rstrip("/").split("/")[-1])
 

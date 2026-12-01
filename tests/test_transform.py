@@ -121,6 +121,22 @@ def test_transformar_votacoes_sem_proposicao_objeto_vira_nulo():
     assert df.iloc[0]["id_proposicao_objeto"] is None or str(df.iloc[0]["id_proposicao_objeto"]) == "nan"
 
 
+def test_transformar_votacoes_com_uri_e_nulo_misturados_na_mesma_carga():
+    """Lista real: pandas guarda uriProposicaoObjeto nulo como float NaN quando a coluna e mista."""
+    dados = [
+        {"id": "a", "data": "2026-11-26", "dataHoraRegistro": "2026-11-26T11:53:03", "siglaOrgao": "PLEN",
+         "uriProposicaoObjeto": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/999",
+         "descricao": "d", "aprovacao": 1},
+        {"id": "b", "data": "2026-11-26", "dataHoraRegistro": "2026-11-26T11:53:03", "siglaOrgao": "PLEN",
+         "uriProposicaoObjeto": None, "descricao": "d", "aprovacao": None},
+    ]
+
+    df = transform.transformar_votacoes(dados)
+
+    assert df.iloc[0]["id_proposicao_objeto"] == 999
+    assert df.iloc[1]["id_proposicao_objeto"] is None or str(df.iloc[1]["id_proposicao_objeto"]) == "nan"
+
+
 def test_transformar_votos_extrai_id_deputado_de_deputado_sublinhado():
     dados = [{"tipoVoto": "Sim", "dataRegistroVoto": "2026-11-25T17:35:27",
               "deputado_": {"id": 220618, "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/220618"}}]

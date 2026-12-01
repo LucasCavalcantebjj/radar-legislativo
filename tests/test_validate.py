@@ -80,3 +80,25 @@ def test_validar_votos_sem_orfaos_retorna_lista_vazia():
     orfaos = validate.encontrar_deputados_orfaos(votos, deputados_existentes)
 
     assert orfaos == []
+
+
+def test_completar_partidos_ausentes_cria_placeholder_para_partido_extinto():
+    deputados = pd.DataFrame({
+        "id_deputado": [1, 2],
+        "id_partido": [37906, 36852],
+        "sigla_partido": ["PL", "PARTIDO_EXTINTO"],
+    })
+
+    faltantes = validate.completar_partidos_ausentes(deputados, partidos_existentes_ids={37906})
+
+    assert faltantes["id_partido"].tolist() == [36852]
+    assert faltantes.iloc[0]["sigla"] == "PARTIDO_EXTINTO"
+    assert faltantes.iloc[0]["nome"] == "PARTIDO_EXTINTO"
+
+
+def test_completar_partidos_ausentes_sem_faltantes_retorna_vazio():
+    deputados = pd.DataFrame({"id_deputado": [1], "id_partido": [37906], "sigla_partido": ["PL"]})
+
+    faltantes = validate.completar_partidos_ausentes(deputados, partidos_existentes_ids={37906})
+
+    assert faltantes.empty

@@ -1,0 +1,87 @@
+import logging
+
+import pandas as pd
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import ARRAY, TEXT
+from sqlalchemy.engine import Engine
+
+logger = logging.getLogger(__name__)
+
+
+def criar_engine(database_url: str) -> Engine:
+    from sqlalchemy import create_engine
+
+    return create_engine(database_url, pool_pre_ping=True)
+
+
+def _upsert(engine: Engine, df: pd.DataFrame, tabela: str, pk: list[str], dtype: dict | None = None) -> None:
+    if df.empty:
+        logger.info("upsert %s: nenhuma linha para carregar", tabela)
+        return
+
+    staging = f"staging_{tabela}"
+    colunas = list(df.columns)
+    colunas_sql = ", ".join(f'"{c}"' for c in colunas)
+    pk_sql = ", ".join(f'"{c}"' for c in pk)
+    set_clause = ", ".join(f'"{c}" = excluded."{c}"' for c in colunas if c not in pk)
+
+    with engine.begin() as conn:
+        df.to_sql(staging, conn, if_exists="replace", index=False, dtype=dtype)
+        conflito = f"ON CONFLICT ({pk_sql}) DO UPDATE SET {set_clause}" if set_clause else f"ON CONFLICT ({pk_sql}) DO NOTHING"
+        conn.execute(
+            text(f'INSERT INTO "{tabela}" ({colunas_sql}) SELECT {colunas_sql} FROM "{staging}" {conflito}')
+        )
+        conn.execute(text(f'DROP TABLE "{staging}"'))
+    logger.info("upsert %s: %d linhas processadas", tabela, len(df))
+
+
+def carregar_partidos(engine: Engine, df: pd.DataFrame) -> None:
+    _upsert(engine, df, "partidos", pk=["id_partido"])
+
+
+def carregar_deputados(engine: Engine, df: pd.DataFrame) -> None:
+    _upsert(engine, df, "deputados", pk=["id_deputado"])
+
+
+def carregar_proposicoes(engine: Engine, df: pd.DataFrame) -> None:
+    """Nunca sobrescreve as colunas *_ia: elas nem fazem parte do DataFrame de transform.py."""
+    _upsert(engine, df, "proposicoes", pk=["id_proposicao"], dtype={"temas_camara": ARRAY(TEXT)})
+
+
+def carregar_proposicao_autores(engine: Engine, df: pd.DataFrame) -> None:
+    _upsert(engine, df, "proposicao_autores", pk=["id_proposicao", "id_deputado"])
+
+
+def carregar_votacoes(engine: Engine, df: pd.DataFrame) -> None:
+    _upsert(engine, df, "votacoes", pk=["id_votacao"])
+
+
+def carregar_votos(engine: Engine, df: pd.DataFrame) -> None:
+    _upsert(engine, df, "votos", pk=["id_votacao", "id_deputado"])
+
+
+def carregar_despesas(engine: Engine, df: pd.DataFrame) -> None:
+    _upsert(engine, df, "despesas", pk=["id_despesa"])
+
+
+def registrar_execucao(
+    engine: Engine, status: str, data_inicio, data_fim, detalhes: dict, finalizado_em=None
+) -> None:
+    import json
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                insert into pipeline_execucoes (status, data_inicio, data_fim, detalhes, finalizado_em)
+                values (:status, :data_inicio, :data_fim, :detalhes, :finalizado_em)
+                """
+            ),
+            {
+                "status": status,
+                "data_inicio": data_inicio,
+                "data_fim": data_fim,
+                "detalhes": json.dumps(detalhes, default=str),
+                "finalizado_em": finalizado_em,
+            },
+        )

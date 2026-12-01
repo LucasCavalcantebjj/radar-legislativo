@@ -56,3 +56,18 @@ def encontrar_deputados_orfaos(votos: pd.DataFrame, deputados_existentes: pd.Dat
     ids_existentes = set(deputados_existentes["id_deputado"])
     ids_votos = set(votos["id_deputado"])
     return sorted(ids_votos - ids_existentes)
+
+
+def completar_partidos_ausentes(deputados: pd.DataFrame, partidos_existentes_ids: set[int]) -> pd.DataFrame:
+    """Partidos extintos saem de /deputados mas nao aparecem mais em /partidos.
+    Sem placeholder, a FK deputados.id_partido quebra a carga (confirmado em 01/12/2026)."""
+    com_partido = deputados.dropna(subset=["id_partido"])
+    faltantes = com_partido[~com_partido["id_partido"].isin(partidos_existentes_ids)]
+    faltantes = faltantes.drop_duplicates(subset=["id_partido"])
+    return pd.DataFrame(
+        {
+            "id_partido": faltantes["id_partido"].astype(int),
+            "sigla": faltantes["sigla_partido"],
+            "nome": faltantes["sigla_partido"],
+        }
+    ).reset_index(drop=True)
