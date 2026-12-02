@@ -65,8 +65,19 @@ def transformar_proposicoes(
     ]
 
 
+COD_TIPO_DEPUTADO = 10000
+
+
+def filtrar_autores_deputados(dados: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """/autores tambem traz comissoes, Senado, Poder Executivo etc (codTipo != 10000);
+    so deputados de fato tem linha em deputados, o resto quebraria a FK (confirmado 01/12/2026)."""
+    return [autor for autor in dados if autor.get("codTipo") == COD_TIPO_DEPUTADO]
+
+
 def transformar_proposicao_autores(dados: list[dict[str, Any]], id_proposicao: int) -> pd.DataFrame:
-    df = pd.DataFrame(dados)
+    df = pd.DataFrame(filtrar_autores_deputados(dados))
+    if df.empty:
+        return pd.DataFrame(columns=["id_proposicao", "id_deputado", "ordem_assinatura", "proponente"])
     df["id_proposicao"] = id_proposicao
     df["id_deputado"] = df["uri"].apply(_id_da_uri)
     df["proponente"] = df["proponente"].astype(bool)

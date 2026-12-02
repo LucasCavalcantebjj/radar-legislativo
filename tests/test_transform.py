@@ -86,7 +86,7 @@ def test_transformar_proposicoes_sem_temas_vira_lista_vazia():
 
 def test_transformar_proposicao_autores_extrai_id_deputado_da_uri():
     dados = [{"uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/74084",
-              "ordemAssinatura": 1, "proponente": 1}]
+              "codTipo": 10000, "ordemAssinatura": 1, "proponente": 1}]
 
     df = transform.transformar_proposicao_autores(dados, id_proposicao=2656716)
 
@@ -95,6 +95,21 @@ def test_transformar_proposicao_autores_extrai_id_deputado_da_uri():
     assert linha["id_deputado"] == 74084
     assert linha["ordem_assinatura"] == 1
     assert bool(linha["proponente"]) is True
+
+
+def test_transformar_proposicao_autores_ignora_autores_que_nao_sao_deputados():
+    """/autores tambem traz comissoes, Senado, Poder Executivo etc (codTipo != 10000),
+    que nao existem em /deputados e nao devem virar linha em proposicao_autores."""
+    dados = [
+        {"uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/74084", "nome": "Raimundo Santos",
+         "codTipo": 10000, "tipo": "Deputado(a)", "ordemAssinatura": 1, "proponente": 1},
+        {"uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/539385", "nome": "Comissão de Comunicação",
+         "codTipo": 2, "tipo": "COMISSÃO PERMANENTE", "ordemAssinatura": 2, "proponente": 0},
+    ]
+
+    df = transform.transformar_proposicao_autores(dados, id_proposicao=2656716)
+
+    assert df["id_deputado"].tolist() == [74084]
 
 
 def test_transformar_votacoes_converte_aprovacao_para_booleano_e_extrai_proposicao_objeto():

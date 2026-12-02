@@ -110,7 +110,7 @@ def _transformar_e_carregar_proposicoes(engine, dir_raw: Path, deputados_df: pd.
 
         caminho_autores = dir_raw / "proposicoes_autores" / f"{id_prop}.json"
         if caminho_autores.exists():
-            dados_autores = _ler_json(caminho_autores)
+            dados_autores = transform.filtrar_autores_deputados(_ler_json(caminho_autores))
             autores_raw.extend(dados_autores)
             autores_dfs.append(transform.transformar_proposicao_autores(dados_autores, id_prop))
 
