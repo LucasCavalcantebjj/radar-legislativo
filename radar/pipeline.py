@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import requests
 
 from radar import api_client, config, extract, load, transform, validate
 
@@ -30,6 +31,18 @@ def _ultimo_mes_fechado(referencia: date) -> tuple[int, int]:
     return mes_anterior.year, mes_anterior.month
 
 
+def _ignorar_404(descricao: str, id_item: Any, func, *args) -> None:
+    """Itens individuais (detalhe/autores/temas/votos/despesas) podem 404 por dado malformado
+    na API (confirmado em produção, votacao 2420059-21/votos); isso nao pode abortar o lote."""
+    try:
+        func(*args)
+    except requests.exceptions.HTTPError as erro:
+        if erro.response is not None and erro.response.status_code == 404:
+            logger.warning("404 ignorado em %s id=%s: %s", descricao, id_item, erro)
+        else:
+            raise
+
+
 def extrair(execucao_id: str, data_inicio: date, data_fim: date, dir_raw: Path = extract.DIR_RAW) -> None:
     sessao = api_client.criar_sessao()
     extract.extrair_partidos(sessao, execucao_id, data_fim, dir_raw)
@@ -39,16 +52,16 @@ def extrair(execucao_id: str, data_inicio: date, data_fim: date, dir_raw: Path =
 
     relevantes = extract.filtrar_tipos_relevantes(_ler_json(caminho_proposicoes))
     for proposicao in relevantes:
-        extract.extrair_proposicao_detalhe(sessao, proposicao["id"], dir_raw)
-        extract.extrair_proposicao_autores(sessao, proposicao["id"], dir_raw)
-        extract.extrair_proposicao_temas(sessao, proposicao["id"], dir_raw)
+        _ignorar_404("proposicao_detalhe", proposicao["id"], extract.extrair_proposicao_detalhe, sessao, proposicao["id"], dir_raw)
+        _ignorar_404("proposicao_autores", proposicao["id"], extract.extrair_proposicao_autores, sessao, proposicao["id"], dir_raw)
+        _ignorar_404("proposicao_temas", proposicao["id"], extract.extrair_proposicao_temas, sessao, proposicao["id"], dir_raw)
 
     for votacao in _ler_json(caminho_votacoes):
-        extract.extrair_votos(sessao, votacao["id"], dir_raw)
+        _ignorar_404("votos", votacao["id"], extract.extrair_votos, sessao, votacao["id"], dir_raw)
 
     ano_fechado, mes_fechado = _ultimo_mes_fechado(data_fim)
     for deputado in _ler_json(caminho_deputados):
-        extract.extrair_despesas(sessao, deputado["id"], ano_fechado, mes_fechado, dir_raw)
+        _ignorar_404("despesas", deputado["id"], extract.extrair_despesas, sessao, deputado["id"], ano_fechado, mes_fechado, dir_raw)
 
 
 def _transformar_e_carregar_partidos(engine, dir_raw: Path) -> tuple[pd.DataFrame | None, dict[str, Any]]:
