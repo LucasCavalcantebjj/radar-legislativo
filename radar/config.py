@@ -11,3 +11,4 @@ CAMARA_BASE_URL = os.getenv("CAMARA_BASE_URL", "https://dadosabertos.camara.leg.
 IA_MAX_PROPOSICOES = int(os.getenv("IA_MAX_PROPOSICOES", "10"))
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+RUNNER_SECRET = os.getenv("RUNNER_SECRET", "")

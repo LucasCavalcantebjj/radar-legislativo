@@ -7,4 +7,5 @@ anthropic
 fastapi
 uvicorn
 pytest
+httpx
 jupyter
