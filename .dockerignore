@@ -1,0 +1,10 @@
+.venv/
+data/
+n8n_data/
+.git/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.superpowers/

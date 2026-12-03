@@ -17,7 +17,7 @@ Fluxo: `extract (requests) → data/raw/*.json → transform/validate (Pandas) �
 ## Comandos
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt                   # runtime + pytest/httpx/jupyter; so requirements.txt vai pro runner em produção
 cp .env.example .env                                  # preencher as chaves
 
 python -m radar.pipeline --dias 7                     # carga inicial pequena
