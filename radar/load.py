@@ -1,4 +1,5 @@
 import logging
+from datetime import date
 
 import pandas as pd
 from sqlalchemy import text
@@ -62,6 +63,16 @@ def carregar_votos(engine: Engine, df: pd.DataFrame) -> None:
 
 def carregar_despesas(engine: Engine, df: pd.DataFrame) -> None:
     _upsert(engine, df, "despesas", pk=["id_despesa"])
+
+
+def ultima_execucao_sucesso(engine: Engine) -> date | None:
+    with engine.begin() as conn:
+        resultado = conn.execute(
+            text("select max(data_fim) from pipeline_execucoes where status = 'sucesso'")
+        ).scalar()
+    if resultado is None:
+        return None
+    return resultado if isinstance(resultado, date) else date.fromisoformat(resultado)
 
 
 def registrar_execucao(
