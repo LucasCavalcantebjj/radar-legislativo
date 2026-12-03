@@ -31,6 +31,16 @@ def _ultimo_mes_fechado(referencia: date) -> tuple[int, int]:
     return mes_anterior.year, mes_anterior.month
 
 
+def calcular_intervalo_incremental(
+    ultima_data_fim: date | None, hoje: date, sobreposicao_dias: int = 2, janela_inicial_dias: int = 7
+) -> tuple[date, date]:
+    if ultima_data_fim is None:
+        data_inicio = hoje - timedelta(days=janela_inicial_dias)
+    else:
+        data_inicio = ultima_data_fim - timedelta(days=sobreposicao_dias)
+    return data_inicio, hoje
+
+
 def _ignorar_404(descricao: str, id_item: Any, func, *args) -> None:
     """Itens individuais (detalhe/autores/temas/votos/despesas) podem 404 por dado malformado
     na API (confirmado em produção, votacao 2420059-21/votos); isso nao pode abortar o lote."""
