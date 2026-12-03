@@ -215,6 +215,20 @@ def reprocessar(engine, dir_raw: Path = extract.DIR_RAW) -> dict[str, Any]:
     return resumo
 
 
+def executar_incremental(engine, hoje: date | None = None) -> dict[str, Any]:
+    """Falha propaga sem registrar execucao: quem decide o que fazer com o erro
+    e a camada acima (CLI deixa o processo estourar; runner_api devolve JSON de erro)."""
+    hoje = hoje or date.today()
+    ultima_data_fim = load.ultima_execucao_sucesso(engine)
+    data_inicio, data_fim = calcular_intervalo_incremental(ultima_data_fim, hoje)
+    execucao_id = uuid.uuid4().hex[:8]
+
+    extrair(execucao_id, data_inicio, data_fim)
+    resumo = reprocessar(engine)
+    load.registrar_execucao(engine, status="sucesso", data_inicio=data_inicio, data_fim=data_fim, detalhes=resumo)
+    return resumo
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(description="Pipeline do Radar Legislativo")
@@ -231,22 +245,24 @@ def main() -> None:
 
     if args.reprocessar:
         resumo = reprocessar(engine)
+        logger.info("Resumo da execucao %s: %s", execucao_id, resumo)
+        load.registrar_execucao(engine, status="sucesso", data_inicio=hoje, data_fim=hoje, detalhes=resumo)
+    elif args.incremental:
+        resumo = executar_incremental(engine)
+        logger.info("Resumo da execucao incremental: %s", resumo)
     else:
         if args.dias:
             data_inicio, data_fim = hoje - timedelta(days=args.dias), hoje
         elif args.inicio and args.fim:
             data_inicio, data_fim = date.fromisoformat(args.inicio), date.fromisoformat(args.fim)
-        elif args.incremental:
-            raise NotImplementedError("--incremental depende de pipeline_execucoes; implementar no Bloco 2 (n8n)")
         else:
             parser.error("informe --dias, --inicio/--fim, --incremental ou --reprocessar")
             return
 
         extrair(execucao_id, data_inicio, data_fim)
         resumo = reprocessar(engine)
-
-    logger.info("Resumo da execucao %s: %s", execucao_id, resumo)
-    load.registrar_execucao(engine, status="sucesso", data_inicio=hoje, data_fim=hoje, detalhes=resumo)
+        logger.info("Resumo da execucao %s: %s", execucao_id, resumo)
+        load.registrar_execucao(engine, status="sucesso", data_inicio=hoje, data_fim=hoje, detalhes=resumo)
 
 
 if __name__ == "__main__":
