@@ -32,12 +32,19 @@ def _ultimo_mes_fechado(referencia: date) -> tuple[int, int]:
 
 
 def calcular_intervalo_incremental(
-    ultima_data_fim: date | None, hoje: date, sobreposicao_dias: int = 2, janela_inicial_dias: int = 7
+    ultima_data_fim: date | None,
+    hoje: date,
+    sobreposicao_dias: int = 2,
+    janela_inicial_dias: int = 7,
+    janela_maxima_dias: int = 30,
 ) -> tuple[date, date]:
+    """janela_maxima_dias evita que um runner fora do ar por muito tempo tente extrair o
+    periodo inteiro de uma vez (a janela some do raciocinio por semanas e nunca completa)."""
     if ultima_data_fim is None:
         data_inicio = hoje - timedelta(days=janela_inicial_dias)
     else:
         data_inicio = ultima_data_fim - timedelta(days=sobreposicao_dias)
+    data_inicio = max(data_inicio, hoje - timedelta(days=janela_maxima_dias))
     return data_inicio, hoje
 
 
@@ -216,15 +223,26 @@ def reprocessar(engine, dir_raw: Path = extract.DIR_RAW) -> dict[str, Any]:
 
 
 def executar_incremental(engine, hoje: date | None = None) -> dict[str, Any]:
-    """Falha propaga sem registrar execucao: quem decide o que fazer com o erro
-    e a camada acima (CLI deixa o processo estourar; runner_api devolve JSON de erro)."""
+    """Falha registra status='erro' (ultima_execucao_sucesso so considera 'sucesso', entao
+    isso nao afeta o watermark) e repropaga; se o proprio registro falhar (ex: banco fora
+    do ar), o erro original nao pode ser mascarado."""
     hoje = hoje or date.today()
     ultima_data_fim = load.ultima_execucao_sucesso(engine)
     data_inicio, data_fim = calcular_intervalo_incremental(ultima_data_fim, hoje)
     execucao_id = uuid.uuid4().hex[:8]
 
-    extrair(execucao_id, data_inicio, data_fim)
-    resumo = reprocessar(engine)
+    try:
+        extrair(execucao_id, data_inicio, data_fim)
+        resumo = reprocessar(engine)
+    except Exception as erro:
+        try:
+            load.registrar_execucao(
+                engine, status="erro", data_inicio=data_inicio, data_fim=data_fim, detalhes={"erro": str(erro)}
+            )
+        except Exception:
+            logger.exception("Falha ao registrar a execucao com erro")
+        raise
+
     load.registrar_execucao(engine, status="sucesso", data_inicio=data_inicio, data_fim=data_fim, detalhes=resumo)
     return resumo
 
@@ -262,7 +280,7 @@ def main() -> None:
         extrair(execucao_id, data_inicio, data_fim)
         resumo = reprocessar(engine)
         logger.info("Resumo da execucao %s: %s", execucao_id, resumo)
-        load.registrar_execucao(engine, status="sucesso", data_inicio=hoje, data_fim=hoje, detalhes=resumo)
+        load.registrar_execucao(engine, status="sucesso", data_inicio=data_inicio, data_fim=data_fim, detalhes=resumo)
 
 
 if __name__ == "__main__":

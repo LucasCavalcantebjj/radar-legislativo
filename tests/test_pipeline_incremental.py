@@ -20,6 +20,15 @@ def test_sem_execucao_anterior_usa_janela_inicial_de_sete_dias():
     assert resultado == (date(2026, 11, 26), date(2026, 12, 3))
 
 
+def test_execucao_anterior_muito_antiga_e_limitada_pela_janela_maxima():
+    """Runner fora do ar por meses nao pode tentar extrair o periodo inteiro de uma vez
+    (achado da revisao final: sem teto, o proximo /run nunca completa e nunca avanca o watermark)."""
+    resultado = pipeline.calcular_intervalo_incremental(
+        ultima_data_fim=date(2026, 8, 1), hoje=date(2026, 12, 3)
+    )
+    assert resultado == (date(2026, 11, 3), date(2026, 12, 3))
+
+
 @patch("radar.pipeline.load.registrar_execucao")
 @patch("radar.pipeline.reprocessar")
 @patch("radar.pipeline.extrair")
@@ -48,9 +57,12 @@ def test_executar_incremental_usa_janela_calculada_e_registra_sucesso(
 @patch("radar.pipeline.reprocessar")
 @patch("radar.pipeline.extrair")
 @patch("radar.pipeline.load.ultima_execucao_sucesso")
-def test_executar_incremental_propaga_erro_e_nao_registra_execucao(
+def test_executar_incremental_registra_erro_e_propaga(
     mock_ultima, mock_extrair, mock_reprocessar, mock_registrar
 ):
+    """Achado da revisao final: uma falha que nao fica em nenhum lugar (nem log, nem banco)
+    deixa a execucao noturna sem rastro. Registra status='erro' (ultima_execucao_sucesso
+    so olha status='sucesso', entao isso nao afeta o watermark) e repropaga a excecao."""
     mock_ultima.return_value = None
     mock_reprocessar.side_effect = RuntimeError("supabase fora do ar")
     engine = MagicMock()
@@ -58,4 +70,25 @@ def test_executar_incremental_propaga_erro_e_nao_registra_execucao(
     with pytest.raises(RuntimeError):
         pipeline.executar_incremental(engine, hoje=date(2026, 12, 3))
 
-    mock_registrar.assert_not_called()
+    mock_registrar.assert_called_once_with(
+        engine, status="erro", data_inicio=date(2026, 11, 26),
+        data_fim=date(2026, 12, 3), detalhes={"erro": "supabase fora do ar"}
+    )
+
+
+@patch("radar.pipeline.load.registrar_execucao")
+@patch("radar.pipeline.reprocessar")
+@patch("radar.pipeline.extrair")
+@patch("radar.pipeline.load.ultima_execucao_sucesso")
+def test_executar_incremental_quando_registrar_erro_tambem_falha_propaga_o_erro_original(
+    mock_ultima, mock_extrair, mock_reprocessar, mock_registrar
+):
+    """Um banco fora do ar nao pode mascarar o erro original (RuntimeError) com um erro
+    diferente do proprio registrar_execucao."""
+    mock_ultima.return_value = None
+    mock_reprocessar.side_effect = RuntimeError("supabase fora do ar")
+    mock_registrar.side_effect = RuntimeError("tambem sem conexao com o banco")
+    engine = MagicMock()
+
+    with pytest.raises(RuntimeError, match="supabase fora do ar"):
+        pipeline.executar_incremental(engine, hoje=date(2026, 12, 3))
