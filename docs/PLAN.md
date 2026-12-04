@@ -34,7 +34,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [x] `pipeline.py` com CLI (`--dias`, `--inicio/--fim`, `--incremental`, `--reprocessar`) · commit `feat: orquestracao do pipeline via CLI`
 - [x] Rodar com 7 dias, depois rodar **de novo** e confirmar que nada duplicou (testado via `--reprocessar` contra o Supabase real, duas vezes, mesma contagem; `tema_ia` setado à mão sobreviveu à re-carga)
 - [x] Subir para **30 dias** (`--dias 30`, que conta para trás a partir do dia em que rodar) — 620 proposições, 1.862 votações, 5.633 votos, 4.403 despesas, idempotente e sem órfãos
-- [ ] `docker-compose.yml` + `runner_api.py`: n8n local chamando `POST /run` manualmente, com print da primeira execução · commit `feat: runner http e docker compose do n8n` — **pendente: Docker Desktop não instalado**
+- [x] `runner_api.py` + `Dockerfile.runner`: n8n (hospedado no EasyPanel, não mais local — ver decisões abaixo) chamando `POST /run` manualmente via workflow `wf_ingestao_manual_teste`, com print da execução bem-sucedida em `docs/prints/n8n_wf_ingestao_manual_teste_sucesso.png`
 - [x] Rodar as queries de indicadores 1 a 5 (camada ouro, sem tema ainda) e salvar prints (`sql/010_indicadores.sql`, rodado contra os 30 dias reais no Supabase)
 
 **Pronto quando:** o banco tem 30 dias, a segunda carga não duplica e o n8n dispara o pipeline.
