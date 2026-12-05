@@ -21,6 +21,22 @@ def test_deduplicar_por_pk_descarta_pk_nula():
     assert descartados == 1
 
 
+def test_deduplicar_por_pk_aceita_chave_composta():
+    """votos e proposicao_autores tem PK composta; sem isso, duas linhas com a mesma
+    (id_votacao, id_deputado) no mesmo lote quebram o ON CONFLICT do upsert (achado
+    da revisao do Bloco 2)."""
+    df = pd.DataFrame({
+        "id_votacao": ["v1", "v1", "v2"],
+        "id_deputado": [1, 1, 1],
+        "tipo_voto": ["Sim", "Nao", "Sim"],
+    })
+
+    resultado, descartados = validate.deduplicar_por_pk(df, pk=["id_votacao", "id_deputado"])
+
+    assert resultado["tipo_voto"].tolist() == ["Nao", "Sim"]
+    assert descartados == 1
+
+
 def test_validar_proposicoes_descarta_ementa_nula():
     df = pd.DataFrame({
         "id_proposicao": [1, 2],

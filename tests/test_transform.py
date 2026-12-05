@@ -97,6 +97,18 @@ def test_transformar_proposicao_autores_extrai_id_deputado_da_uri():
     assert bool(linha["proponente"]) is True
 
 
+def test_transformar_proposicao_autores_sem_proponente_vira_falso():
+    """proponente ausente virava NaN -> True com astype(bool) direto (bool(nan) e
+    verdadeiro em Python/pandas); um coautor sem o campo nao pode virar proponente
+    (achado da revisao do Bloco 2)."""
+    dados = [{"uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/1",
+              "codTipo": 10000, "ordemAssinatura": 2}]
+
+    df = transform.transformar_proposicao_autores(dados, id_proposicao=1)
+
+    assert bool(df.iloc[0]["proponente"]) is False
+
+
 def test_transformar_proposicao_autores_ignora_autores_que_nao_sao_deputados():
     """/autores tambem traz comissoes, Senado, Poder Executivo etc (codTipo != 10000),
     que nao existem em /deputados e nao devem virar linha em proposicao_autores."""
@@ -125,6 +137,17 @@ def test_transformar_votacoes_converte_aprovacao_para_booleano_e_extrai_proposic
     assert linha["id_votacao"] == "2532113-40"
     assert linha["id_proposicao_objeto"] == 999
     assert bool(linha["aprovacao"]) is True
+
+
+def test_transformar_votacoes_com_uri_vazia_vira_nulo():
+    """_id_da_uri so tratava None/NaN; uriProposicaoObjeto == "" (string vazia, nao nulo)
+    quebrava com ValueError em int("") em vez de virar nulo (achado da revisao do Bloco 2)."""
+    dados = [{"id": "x", "data": "2026-11-26", "dataHoraRegistro": "2026-11-26T11:53:03",
+              "siglaOrgao": "PLEN", "uriProposicaoObjeto": "", "descricao": "d", "aprovacao": None}]
+
+    df = transform.transformar_votacoes(dados)
+
+    assert df.iloc[0]["id_proposicao_objeto"] is None or str(df.iloc[0]["id_proposicao_objeto"]) == "nan"
 
 
 def test_transformar_votacoes_sem_proposicao_objeto_vira_nulo():

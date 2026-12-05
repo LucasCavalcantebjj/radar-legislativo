@@ -12,13 +12,19 @@ group by 1, 2
 order by 1, 2;
 
 -- 2. Presenca por partido em votacoes nominais: total de votos registrados pelos
--- deputados do partido, sobre o total de votacoes nominais no periodo.
+-- deputados do partido, sobre (deputados do partido x votacoes nominais no periodo) —
+-- sem dividir pelo tamanho do partido, um partido maior sempre apareceria no topo
+-- so por ter mais gente votando, nao por comparecer mais (achado da revisao do Bloco 2).
 create or replace view vw_presenca_por_partido as
 select
   d.sigla_partido,
   count(*) as votos_registrados,
+  count(distinct d.id_deputado) as qtd_deputados,
   (select count(distinct id_votacao) from votos) as total_votacoes_nominais,
-  round(count(*)::numeric / nullif((select count(distinct id_votacao) from votos), 0), 2) as presenca_relativa
+  round(
+    count(*)::numeric / nullif(count(distinct d.id_deputado) * (select count(distinct id_votacao) from votos), 0),
+    2
+  ) as presenca_relativa
 from votos v
 join deputados d on d.id_deputado = v.id_deputado
 group by d.sigla_partido

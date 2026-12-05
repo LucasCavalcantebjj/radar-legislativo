@@ -7,7 +7,7 @@ import pandas as pd
 
 def _id_da_uri(uri: str | None) -> int | None:
     """uri pode vir como float NaN (não str None) quando a coluna é mista, caso real em votacoes."""
-    if pd.isna(uri):
+    if pd.isna(uri) or uri == "":
         return None
     return int(uri.rstrip("/").split("/")[-1])
 
@@ -80,7 +80,9 @@ def transformar_proposicao_autores(dados: list[dict[str, Any]], id_proposicao: i
         return pd.DataFrame(columns=["id_proposicao", "id_deputado", "ordem_assinatura", "proponente"])
     df["id_proposicao"] = id_proposicao
     df["id_deputado"] = df["uri"].apply(_id_da_uri)
-    df["proponente"] = df["proponente"].astype(bool)
+    if "proponente" not in df.columns:
+        df["proponente"] = False
+    df["proponente"] = df["proponente"].fillna(False).astype(bool)
     return df.rename(columns={"ordemAssinatura": "ordem_assinatura"})[
         ["id_proposicao", "id_deputado", "ordem_assinatura", "proponente"]
     ]

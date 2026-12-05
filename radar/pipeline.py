@@ -99,11 +99,14 @@ def _transformar_e_carregar_deputados(
     df = transform.transformar_deputados(_ler_json(caminho))
     df, descartados = validate.deduplicar_por_pk(df, pk="id_deputado")
 
-    ids_partidos_existentes = set(partidos_df["id_partido"]) if partidos_df is not None else set()
-    placeholders = validate.completar_partidos_ausentes(df, ids_partidos_existentes)
-    if not placeholders.empty:
-        logger.warning("Partidos extintos sem registro em /partidos, inserindo placeholder: %s", placeholders["id_partido"].tolist())
-        load.carregar_partidos(engine, placeholders)
+    # Sem partidos_df (ex: --reprocessar sem o raw de /partidos nessa execucao) nao da
+    # pra saber quais partidos ja existem no banco — tratar todos como "extintos" e
+    # sobrescrever nome/sigla seria pior que nao fazer nada (achado da revisao do Bloco 2).
+    if partidos_df is not None:
+        placeholders = validate.completar_partidos_ausentes(df, set(partidos_df["id_partido"]))
+        if not placeholders.empty:
+            logger.warning("Partidos extintos sem registro em /partidos, inserindo placeholder: %s", placeholders["id_partido"].tolist())
+            load.carregar_partidos(engine, placeholders)
 
     load.carregar_deputados(engine, df)
     return df, {"linhas_carregadas": len(df), "descartadas_duplicadas_ou_nulas": descartados}
@@ -118,15 +121,19 @@ def _transformar_e_carregar_proposicoes(engine, dir_raw: Path, deputados_df: pd.
     detalhes, temas_por_id, autores_dfs, autores_raw = [], {}, [], []
     for id_prop in relevantes_ids:
         caminho_detalhe = dir_raw / "proposicoes_detalhe" / f"{id_prop}.json"
-        if caminho_detalhe.exists():
+        tem_detalhe = caminho_detalhe.exists()
+        if tem_detalhe:
             detalhes.append(_ler_json(caminho_detalhe))
 
         caminho_temas = dir_raw / "proposicoes_temas" / f"{id_prop}.json"
         if caminho_temas.exists():
             temas_por_id[id_prop] = [t["tema"] for t in _ler_json(caminho_temas)]
 
+        # autores depende da proposicao ja existir em `proposicoes` (FK); se o detalhe
+        # 404ou na extracao, carregar os autores quebraria o upsert do lote inteiro
+        # (achado da revisao do Bloco 2).
         caminho_autores = dir_raw / "proposicoes_autores" / f"{id_prop}.json"
-        if caminho_autores.exists():
+        if tem_detalhe and caminho_autores.exists():
             dados_autores = transform.filtrar_autores_deputados(_ler_json(caminho_autores))
             autores_raw.extend(dados_autores)
             autores_dfs.append(transform.transformar_proposicao_autores(dados_autores, id_prop))
@@ -145,8 +152,9 @@ def _transformar_e_carregar_proposicoes(engine, dir_raw: Path, deputados_df: pd.
             load.carregar_deputados(engine, faltantes)
 
         df_autores = pd.concat(autores_dfs, ignore_index=True)
+        df_autores, descartados_autores = validate.deduplicar_por_pk(df_autores, pk=["id_proposicao", "id_deputado"])
         load.carregar_proposicao_autores(engine, df_autores)
-        resumo["proposicao_autores"] = {"linhas_carregadas": len(df_autores)}
+        resumo["proposicao_autores"] = {"linhas_carregadas": len(df_autores), "descartadas_duplicadas": descartados_autores}
 
     return resumo
 
@@ -177,31 +185,43 @@ def _transformar_e_carregar_votacoes_e_votos(
         faltantes = validate.deputados_de_votos_ausentes(todos_votos_raw, ids_existentes)
         if not faltantes.empty:
             logger.warning("Deputados orfaos em votos, inserindo linha completa: %s", faltantes["id_deputado"].tolist())
-            ids_partidos_existentes = set(partidos_df["id_partido"]) if partidos_df is not None else set()
-            partidos_faltantes = validate.completar_partidos_ausentes(faltantes, ids_partidos_existentes)
-            if not partidos_faltantes.empty:
-                load.carregar_partidos(engine, partidos_faltantes)
+            if partidos_df is not None:
+                partidos_faltantes = validate.completar_partidos_ausentes(faltantes, set(partidos_df["id_partido"]))
+                if not partidos_faltantes.empty:
+                    load.carregar_partidos(engine, partidos_faltantes)
             load.carregar_deputados(engine, faltantes)
 
         df_votos = pd.concat(votos_dfs, ignore_index=True)
+        df_votos, descartados_votos = validate.deduplicar_por_pk(df_votos, pk=["id_votacao", "id_deputado"])
         load.carregar_votos(engine, df_votos)
-        resumo["votos"] = {"linhas_carregadas": len(df_votos)}
+        resumo["votos"] = {"linhas_carregadas": len(df_votos), "descartadas_duplicadas": descartados_votos}
 
     return resumo
 
 
-def _transformar_e_carregar_despesas(engine, dir_raw: Path) -> dict[str, Any]:
+def _transformar_e_carregar_despesas(engine, dir_raw: Path, deputados_df: pd.DataFrame | None) -> dict[str, Any]:
     dir_despesas = dir_raw / "despesas"
     if not dir_despesas.exists():
         return {}
 
-    despesas_dfs = []
+    despesas_dfs, ids_despesas = [], set()
     for pasta_mes in dir_despesas.iterdir():
         for arquivo in pasta_mes.glob("*.json"):
-            despesas_dfs.append(transform.transformar_despesas(_ler_json(arquivo), id_deputado=int(arquivo.stem)))
+            id_deputado = int(arquivo.stem)
+            ids_despesas.add(id_deputado)
+            despesas_dfs.append(transform.transformar_despesas(_ler_json(arquivo), id_deputado=id_deputado))
 
     if not despesas_dfs:
         return {}
+
+    # despesas.id_deputado tem FK pra deputados; um deputado que saiu da base entre duas
+    # execucoes deixa o arquivo antigo em disco e quebraria o upsert sem placeholder
+    # (mesmo padrao de proposicao_autores/votos, achado da revisao do Bloco 2).
+    ids_existentes = set(deputados_df["id_deputado"]) if deputados_df is not None else set()
+    faltantes = validate.deputados_faltantes_de_despesas(ids_despesas, ids_existentes)
+    if not faltantes.empty:
+        logger.warning("Deputados orfaos em despesas, inserindo placeholder: %s", faltantes["id_deputado"].tolist())
+        load.carregar_deputados(engine, faltantes)
 
     df_despesas, resumo = validate.validar_despesas(pd.concat(despesas_dfs, ignore_index=True))
     load.carregar_despesas(engine, df_despesas)
@@ -218,7 +238,7 @@ def reprocessar(engine, dir_raw: Path = extract.DIR_RAW) -> dict[str, Any]:
 
     resumo.update(_transformar_e_carregar_proposicoes(engine, dir_raw, deputados_df))
     resumo.update(_transformar_e_carregar_votacoes_e_votos(engine, dir_raw, deputados_df, partidos_df))
-    resumo.update(_transformar_e_carregar_despesas(engine, dir_raw))
+    resumo.update(_transformar_e_carregar_despesas(engine, dir_raw, deputados_df))
     return resumo
 
 

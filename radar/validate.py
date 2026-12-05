@@ -7,13 +7,14 @@ logger = logging.getLogger(__name__)
 INICIO_57_LEGISLATURA = pd.Timestamp("2023-02-01")
 
 
-def deduplicar_por_pk(df: pd.DataFrame, pk: str) -> tuple[pd.DataFrame, int]:
+def deduplicar_por_pk(df: pd.DataFrame, pk: str | list[str]) -> tuple[pd.DataFrame, int]:
+    colunas = [pk] if isinstance(pk, str) else list(pk)
     total_inicial = len(df)
-    df = df.dropna(subset=[pk])
-    df = df.drop_duplicates(subset=[pk], keep="last")
+    df = df.dropna(subset=colunas)
+    df = df.drop_duplicates(subset=colunas, keep="last")
     descartados = total_inicial - len(df)
     if descartados:
-        logger.info("deduplicar_por_pk(%s): %d linhas descartadas", pk, descartados)
+        logger.info("deduplicar_por_pk(%s): %d linhas descartadas", colunas, descartados)
     return df, descartados
 
 
@@ -99,6 +100,27 @@ def deputados_de_votos_ausentes(dados_votos: list[dict], ids_existentes: set[int
     if not completos:
         return pd.DataFrame(columns=_COLUNAS_DEPUTADOS)
     return transform.transformar_deputados(completos)
+
+
+def deputados_faltantes_de_despesas(ids_despesas: set[int], ids_existentes: set[int]) -> pd.DataFrame:
+    """despesas/{ano-mes}/{id_deputado}.json nao e podado quando o deputado sai da base;
+    sem placeholder, a FK despesas.id_deputado quebra o upsert (achado da revisao do
+    Bloco 2). Ao contrario de autores/votos, despesas nao traz nome do deputado, so o id
+    no nome do arquivo — por isso o nome aqui e so um rotulo generico."""
+    faltantes = sorted(ids_despesas - ids_existentes)
+    df = pd.DataFrame(
+        {
+            "id_deputado": faltantes,
+            "nome": [f"Deputado {id_dep} (nao encontrado em /deputados)" for id_dep in faltantes],
+            "id_partido": None, "sigla_partido": None, "sigla_uf": None,
+            "id_legislatura": None, "url_foto": None, "email": None,
+        },
+        columns=_COLUNAS_DEPUTADOS,
+    )
+    if not df.empty:
+        df["id_partido"] = df["id_partido"].astype("Int64")
+        df["id_legislatura"] = df["id_legislatura"].astype("Int64")
+    return df
 
 
 def completar_partidos_ausentes(deputados: pd.DataFrame, partidos_existentes_ids: set[int]) -> pd.DataFrame:
