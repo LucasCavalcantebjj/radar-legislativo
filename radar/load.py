@@ -2,7 +2,7 @@ import logging
 from datetime import date
 
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import ARRAY, TEXT
 from sqlalchemy.engine import Engine
 
@@ -73,6 +73,69 @@ def ultima_execucao_sucesso(engine: Engine) -> date | None:
     if resultado is None:
         return None
     return resultado if isinstance(resultado, date) else date.fromisoformat(resultado)
+
+
+def selecionar_proposicoes_pendentes_ia(
+    engine: Engine, tipos_relevantes: tuple[str, ...], limite: int
+) -> list[dict]:
+    with engine.begin() as conn:
+        linhas = conn.execute(
+            text(
+                """
+                select id_proposicao, sigla_tipo, numero, ano, ementa
+                from proposicoes
+                where tema_ia is null and sigla_tipo in :tipos
+                order by data_apresentacao desc
+                limit :limite
+                """
+            ).bindparams(bindparam("tipos", expanding=True)),
+            {"tipos": list(tipos_relevantes), "limite": limite},
+        )
+        return [dict(linha._mapping) for linha in linhas]
+
+
+def salvar_classificacao_ia(
+    engine: Engine, id_proposicao: int, tema: str, relevancia: str, resumo: str, modelo: str
+) -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                update proposicoes
+                set tema_ia = :tema, relevancia_ia = :relevancia, resumo_ia = :resumo,
+                    ia_modelo = :modelo, ia_processado_em = current_timestamp
+                where id_proposicao = :id_proposicao
+                """
+            ),
+            {
+                "tema": tema,
+                "relevancia": relevancia,
+                "resumo": resumo,
+                "modelo": modelo,
+                "id_proposicao": id_proposicao,
+            },
+        )
+
+
+def registrar_execucao_ia(
+    engine: Engine, modelo: str, qtd_proposicoes: int, input_tokens: int, output_tokens: int, custo_usd: float
+) -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                insert into ia_execucoes (modelo, qtd_proposicoes, input_tokens, output_tokens, custo_usd)
+                values (:modelo, :qtd_proposicoes, :input_tokens, :output_tokens, :custo_usd)
+                """
+            ),
+            {
+                "modelo": modelo,
+                "qtd_proposicoes": qtd_proposicoes,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "custo_usd": custo_usd,
+            },
+        )
 
 
 def registrar_execucao(

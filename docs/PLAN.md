@@ -42,7 +42,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 ## Bloco 3: Camada de IA (5/12 a 8/12)
 
 - [ ] Criar a chave em console.anthropic.com, colocar no `.env` e carregar uns US$ 5 de crédito
-- [ ] `temas.py` e `enrich_ia.py` com tool use forçado (SPEC §8) · commit `feat: classificacao e resumo com claude`
+- [x] `temas.py` e `enrich_ia.py` com tool use forçado (SPEC §8) · commit `feat: classificacao e resumo com claude`
 - [ ] **Teste de custo:** `--so-ia --limite 10`, ler `ia_execucoes` e projetar o custo de ~600 proposições/mês · commit `docs: medicao de custo da IA`
 - [ ] Revisar os 10 resultados à mão e ajustar o prompt se o tema ou a relevância estiverem estranhos · registrar versões em `docs/prompts.md`
 - [ ] Rodar para todas as relevantes dos 30 dias

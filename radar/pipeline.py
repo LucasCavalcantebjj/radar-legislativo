@@ -6,10 +6,11 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+import anthropic
 import pandas as pd
 import requests
 
-from radar import api_client, config, extract, load, transform, validate
+from radar import api_client, config, enrich_ia, extract, load, transform, validate
 
 logger = logging.getLogger(__name__)
 
@@ -267,6 +268,11 @@ def executar_incremental(engine, hoje: date | None = None) -> dict[str, Any]:
     return resumo
 
 
+def executar_ia(engine, limite: int) -> dict[str, Any]:
+    client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+    return enrich_ia.enriquecer(engine, client, limite)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(description="Pipeline do Radar Legislativo")
@@ -275,6 +281,8 @@ def main() -> None:
     parser.add_argument("--fim", type=str, help="Data de fim (AAAA-MM-DD)")
     parser.add_argument("--incremental", action="store_true", help="Usa a ultima execucao registrada como inicio")
     parser.add_argument("--reprocessar", action="store_true", help="Transforma e carrega o raw existente, sem API")
+    parser.add_argument("--so-ia", action="store_true", help="Roda so a classificacao de IA sobre proposicoes pendentes")
+    parser.add_argument("--limite", type=int, default=config.IA_MAX_PROPOSICOES, help="Limite de proposicoes para a IA classificar")
     args = parser.parse_args()
 
     engine = load.criar_engine(config.DATABASE_URL)
@@ -288,13 +296,16 @@ def main() -> None:
     elif args.incremental:
         resumo = executar_incremental(engine)
         logger.info("Resumo da execucao incremental: %s", resumo)
+    elif args.so_ia:
+        resumo = executar_ia(engine, args.limite)
+        logger.info("Resumo da IA: %s", resumo)
     else:
         if args.dias:
             data_inicio, data_fim = hoje - timedelta(days=args.dias), hoje
         elif args.inicio and args.fim:
             data_inicio, data_fim = date.fromisoformat(args.inicio), date.fromisoformat(args.fim)
         else:
-            parser.error("informe --dias, --inicio/--fim, --incremental ou --reprocessar")
+            parser.error("informe --dias, --inicio/--fim, --incremental, --reprocessar ou --so-ia")
             return
 
         extrair(execucao_id, data_inicio, data_fim)

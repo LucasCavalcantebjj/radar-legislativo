@@ -1,0 +1,49 @@
+# Prompts da IA
+
+Versionamento dos prompts usados em `radar/enrich_ia.py`. Qualquer mudança no texto do
+system prompt, do user prompt ou no schema da tool vira uma nova versão aqui, mesmo que
+pequena — serve de histórico para explicar por que a IA classificou algo de um jeito e
+não de outro.
+
+## v1 — 06/12/2026
+
+Modelo: `claude-haiku-4-5` (`ANTHROPIC_MODEL`). `max_tokens=400`, `temperature=0`,
+saída forçada via tool use (`tool_choice={"type": "tool", "name": "classificar_proposicao"}`).
+
+**System:**
+> Você é analista sênior de relações governamentais da Bússola Pública. Classifica
+> proposições da Câmara dos Deputados para clientes corporativos (escritórios de
+> advocacia, áreas de RelGov, associações setoriais). Seja objetivo e neutro, sem
+> opinião política.
+
+**User** (`radar.enrich_ia.montar_mensagem_usuario`):
+> Proposição: {sigla_tipo} {numero}/{ano}
+> Ementa: {ementa}
+> Detalhes: {ementa_detalhada}
+> Palavras-chave: {keywords}
+>
+> 1. Escolha UM tema da lista permitida, o que melhor descreve o impacto principal.
+> 2. Relevância para empresas: **alta** se cria ou altera tributo, obrigação regulatória,
+>    regra trabalhista ou setor econômico inteiro; **media** se afeta um setor específico
+>    ou programa público; **baixa** se for homenagem, data comemorativa, denominação de
+>    via ou efeito apenas local.
+> 3. Resuma em no máximo 3 linhas, em português claro, dizendo o que muda e para quem.
+
+`ementa_detalhada` e `keywords` vêm do bruto (`data/raw/proposicoes_detalhe/{id}.json`,
+campos `ementaDetalhada`/`keywords` da API), não da camada prata — essas colunas não
+fazem parte do schema de `proposicoes` (ver `sql/001_schema.sql`). Quando o campo é nulo,
+entra como `(nao informado)`.
+
+**Tool (`classificar_proposicao`):**
+```python
+{
+  "tema": {"type": "string", "enum": TEMAS},            # 12 temas fixos, radar/temas.py
+  "relevancia": {"type": "string", "enum": ["alta", "media", "baixa"]},
+  "resumo_executivo": {"type": "string"},                 # até 3 linhas
+}
+```
+
+**Ainda não validado com dados reais** — o teste de custo com `--so-ia --limite 10`
+(primeiro item do Bloco 3) depende da chave da Anthropic, que ainda não tinha sido
+criada quando esta versão foi escrita. Resultado da primeira rodada e eventuais ajustes
+de prompt entram como v2 aqui.

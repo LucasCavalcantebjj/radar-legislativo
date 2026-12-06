@@ -87,6 +87,18 @@ def test_main_com_incremental_chama_executar_incremental_e_nao_registra_de_novo(
     mock_executar_incremental.assert_called_once_with(mock_criar_engine.return_value)
 
 
+@patch("radar.pipeline.executar_ia")
+@patch("radar.pipeline.load.criar_engine")
+def test_main_com_so_ia_chama_executar_ia_com_o_limite_informado(
+    mock_criar_engine, mock_executar_ia, monkeypatch
+):
+    monkeypatch.setattr("sys.argv", ["pipeline", "--so-ia", "--limite", "10"])
+
+    pipeline.main()
+
+    mock_executar_ia.assert_called_once_with(mock_criar_engine.return_value, 10)
+
+
 @patch("radar.pipeline.load.criar_engine")
 def test_main_sem_nenhuma_flag_sai_com_erro(mock_criar_engine, monkeypatch):
     monkeypatch.setattr("sys.argv", ["pipeline"])
