@@ -71,7 +71,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [x] Commits frequentes e descritivos (meta: 25+) — 33 commits
 - [x] `.gitignore` correto e nenhuma chave no histórico (`.env` nunca commitado, conferido)
 - [x] `requirements.txt`
-- [ ] Supabase com ≥ 30 dias e link de leitura no README (30 dias já carregados; falta aplicar `sql/002_rls.sql` no Supabase e colocar o link no README)
+- [ ] Supabase com ≥ 30 dias e link de leitura no README (30 dias carregados e RLS de leitura pública já aplicado; falta só colocar o link no README)
 - [x] Workflow n8n `.json` no repositório + print de execução bem-sucedida
 - [ ] Diagrama, modelo de tabelas, decisões e prompts documentados
 - [ ] Apresentação de até 6 slides
