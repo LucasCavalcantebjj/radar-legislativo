@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from radar import pipeline
+from radar import config, pipeline
 
 
 def test_calcula_intervalo_com_sobreposicao_de_dois_dias():
@@ -29,15 +29,17 @@ def test_execucao_anterior_muito_antiga_e_limitada_pela_janela_maxima():
     assert resultado == (date(2026, 11, 3), date(2026, 12, 3))
 
 
+@patch("radar.pipeline.executar_ia")
 @patch("radar.pipeline.load.registrar_execucao")
 @patch("radar.pipeline.reprocessar")
 @patch("radar.pipeline.extrair")
 @patch("radar.pipeline.load.ultima_execucao_sucesso")
 def test_executar_incremental_usa_janela_calculada_e_registra_sucesso(
-    mock_ultima, mock_extrair, mock_reprocessar, mock_registrar
+    mock_ultima, mock_extrair, mock_reprocessar, mock_registrar, mock_executar_ia
 ):
     mock_ultima.return_value = date(2026, 12, 1)
     mock_reprocessar.return_value = {"proposicoes": {"linhas_carregadas": 3}}
+    mock_executar_ia.return_value = {"processadas": 0, "erros": 0, "custo_usd": 0.0}
     engine = MagicMock()
 
     resumo = pipeline.executar_incremental(engine, hoje=date(2026, 12, 3))
@@ -46,11 +48,15 @@ def test_executar_incremental_usa_janela_calculada_e_registra_sucesso(
     args, _ = mock_extrair.call_args
     assert args[1:] == (date(2026, 11, 29), date(2026, 12, 3))
     mock_reprocessar.assert_called_once_with(engine)
+    esperado = {
+        "proposicoes": {"linhas_carregadas": 3},
+        "ia": {"processadas": 0, "erros": 0, "custo_usd": 0.0},
+    }
     mock_registrar.assert_called_once_with(
         engine, status="sucesso", data_inicio=date(2026, 11, 29),
-        data_fim=date(2026, 12, 3), detalhes={"proposicoes": {"linhas_carregadas": 3}}
+        data_fim=date(2026, 12, 3), detalhes=esperado
     )
-    assert resumo == {"proposicoes": {"linhas_carregadas": 3}}
+    assert resumo == esperado
 
 
 @patch("radar.pipeline.load.registrar_execucao")
@@ -92,3 +98,33 @@ def test_executar_incremental_quando_registrar_erro_tambem_falha_propaga_o_erro_
 
     with pytest.raises(RuntimeError, match="supabase fora do ar"):
         pipeline.executar_incremental(engine, hoje=date(2026, 12, 3))
+
+
+@patch("radar.pipeline.executar_ia")
+@patch("radar.pipeline.load.registrar_execucao")
+@patch("radar.pipeline.reprocessar")
+@patch("radar.pipeline.extrair")
+@patch("radar.pipeline.load.ultima_execucao_sucesso")
+def test_executar_incremental_tambem_roda_a_classificacao_de_ia(
+    mock_ultima, mock_extrair, mock_reprocessar, mock_registrar, mock_executar_ia
+):
+    """SPEC.md descreve o fluxo como extract -> transform/validate -> load -> enrich_ia,
+    mas o /run do runner so chamava executar_incremental sem a etapa de IA — o alerta do
+    Telegram (que filtra por ia_processado_em de ontem) nunca teria o que mandar."""
+    mock_ultima.return_value = date(2026, 12, 1)
+    mock_reprocessar.return_value = {"proposicoes": {"linhas_carregadas": 3}}
+    mock_executar_ia.return_value = {"processadas": 2, "erros": 0, "custo_usd": 0.001}
+    engine = MagicMock()
+
+    resumo = pipeline.executar_incremental(engine, hoje=date(2026, 12, 3))
+
+    mock_executar_ia.assert_called_once_with(engine, config.IA_MAX_PROPOSICOES)
+    esperado = {
+        "proposicoes": {"linhas_carregadas": 3},
+        "ia": {"processadas": 2, "erros": 0, "custo_usd": 0.001},
+    }
+    assert resumo == esperado
+    mock_registrar.assert_called_once_with(
+        engine, status="sucesso", data_inicio=date(2026, 11, 29),
+        data_fim=date(2026, 12, 3), detalhes=esperado,
+    )

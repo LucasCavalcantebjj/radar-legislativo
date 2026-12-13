@@ -255,6 +255,7 @@ def executar_incremental(engine, hoje: date | None = None) -> dict[str, Any]:
     try:
         extrair(execucao_id, data_inicio, data_fim)
         resumo = reprocessar(engine)
+        resumo["ia"] = executar_ia(engine, config.IA_MAX_PROPOSICOES)
     except Exception as erro:
         try:
             load.registrar_execucao(
