@@ -83,3 +83,25 @@ devolveu `relevancia: "média"` (com acento), violando o check constraint de
 classificacao falha`). A descrição acima na tool foi adicionada como reforço, mas a
 defesa real é o catch mais amplo no código — a IA não segue o enum 100% das vezes mesmo
 com `tool_choice` forçado.
+
+**Comparação `tema_ia` × `temas_camara` (item 49 do PLAN, SPEC §8.5), amostra aleatória de
+30 proposições em 13/12/2026:** os vocabulários são diferentes (os 12 temas fixos vs. as
+tags livres da Câmara), então concordância exata não existe — avaliado por sobreposição de
+conceito. **Taxa de concordância semântica: ≈19/30 (63%)** (ex: `Saúde`↔`Saúde`,
+`Trabalho e Previdência`↔`Trabalho e Emprego`).
+
+Exemplos onde a IA foi mais útil (pro README, SPEC §8.5 pede 2-3):
+1. **PEC 26/2026** (reforma fiscal ampla) — Câmara não deu nenhuma tag (`temas_camara = []`
+   no banco); a IA: `Tributário e Fiscal`.
+2. **PLP 294/2026** (reduz alíquotas do Simples Nacional) — Câmara: `Finanças Públicas e
+   Orçamento` (genérico); IA: `Tributário e Fiscal` (específico).
+3. **PL 5967/2026** (muda limite do lucro presumido) — mesmo padrão: Câmara não tem uma tag
+   fiscal específica no vocabulário dela, a IA tem.
+
+Achado a documentar com honestidade (não só os pontos positivos): 7 dos 30 eram PDLs de
+outorga de rádio comunitária, onde a IA sempre marca `Administração Pública e Política`
+(é um decreto legislativo aprovando ato do Executivo) e a Câmara marca `Comunicações`
+(o setor afetado) — pra uma consultoria que importa o setor afetado, a tag da Câmara é
+mais útil aí. E em 2-3 casos (ex: PL 5911/2026, sobre registro de emergência de
+motociclistas, que a IA marcou `Segurança Pública e Justiça` mas é mais sobre trânsito/
+saúde) a Câmara acertou melhor que a IA.

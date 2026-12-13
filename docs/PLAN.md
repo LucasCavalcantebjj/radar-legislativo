@@ -46,7 +46,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [x] **Teste de custo:** rodado em escala real (melhor que `--limite 10`), `ia_execucoes` lido e custo projetado em `docs/prompts.md` v2 (≈US$ 1,96 pras 896 relevantes acumuladas, ≈US$ 1,30-1,50/mês projetado)
 - [x] Revisar os resultados à mão e ajustar o prompt se o tema ou a relevância estiverem estranhos · registrado em `docs/prompts.md` v2
 - [x] Rodar para todas as relevantes acumuladas (896/896, 100%) · commits `fix: nao aborta o lote de IA...` e `fix: valida e corrige tema/relevancia fora do enum...`
-- [ ] Comparar com `temas_camara` numa amostra de 30 (SPEC §8.5)
+- [x] Comparar com `temas_camara` numa amostra de 30 (SPEC §8.5) · análise completa em `docs/prompts.md`
 - [ ] Query "proposições por tema por semana" já com `tema_ia`, com print (query já roda limpa, só falta o print)
 
 **Pronto quando:** 100% das relevantes têm tema e resumo, e o custo está documentado.
