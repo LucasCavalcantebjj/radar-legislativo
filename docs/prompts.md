@@ -62,13 +62,14 @@ de um `enum` sem descrição pra:
 ```
 
 **Validado com dados reais em 13/12/2026:** rodado para as 896 proposições relevantes
-(PL/PLP/PEC/MPV/PDL) acumuladas até a data, em lotes de `--so-ia --limite`. Custo real
-registrado em `ia_execucoes`: **US$ 1,70** logados (778 proposições com execução
-registrada) + a parte das ~118 que tiveram a classificação salva mas perderam o registro
-de custo por causa do bug corrigido em `fix: nao aborta o lote de IA quando salvar a
-classificacao falha` — custo real total estimado em **≈ US$ 1,96** pras 896. Média de
-**≈ US$ 0,0022 por proposição**, o que projeta pra **≈ US$ 1,30-1,50/mês** pras ~600
-proposições relevantes/mês estimadas no PLAN.
+(PL/PLP/PEC/MPV/PDL) acumuladas até a data — **100% classificadas**, em lotes de
+`--so-ia --limite`. Custo logado em `ia_execucoes`: **US$ 1,76** (20 execuções, 805
+proposições com execução registrada). As outras ~91 tiveram a classificação salva mas
+perderam o registro de custo por causa do bug corrigido em `fix: nao aborta o lote de IA
+quando salvar a classificacao falha` (lotes anteriores a esse fix) — custo real total
+estimado em **≈ US$ 1,96** pras 896. Média de **≈ US$ 0,0022 por proposição**, o que
+projeta pra **≈ US$ 1,30-1,50/mês** pras ~600 proposições relevantes/mês estimadas no
+PLAN.
 
 **Revisão manual de 10 resultados (item 47):** amostra variada de temas (Economia,
 Tributário, Meio Ambiente, Trabalho e Previdência, Administração Pública etc.) — tema e

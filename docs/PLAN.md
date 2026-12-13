@@ -41,13 +41,13 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 ## Bloco 3: Camada de IA (5/12 a 8/12)
 
-- [ ] Criar a chave em console.anthropic.com, colocar no `.env` e carregar uns US$ 5 de crédito
+- [x] Criar a chave em console.anthropic.com, colocar no `.env` e carregar uns US$ 5 de crédito
 - [x] `temas.py` e `enrich_ia.py` com tool use forçado (SPEC §8) · commit `feat: classificacao e resumo com claude`
-- [ ] **Teste de custo:** `--so-ia --limite 10`, ler `ia_execucoes` e projetar o custo de ~600 proposições/mês · commit `docs: medicao de custo da IA`
-- [ ] Revisar os 10 resultados à mão e ajustar o prompt se o tema ou a relevância estiverem estranhos · registrar versões em `docs/prompts.md`
-- [ ] Rodar para todas as relevantes dos 30 dias
+- [x] **Teste de custo:** rodado em escala real (melhor que `--limite 10`), `ia_execucoes` lido e custo projetado em `docs/prompts.md` v2 (≈US$ 1,96 pras 896 relevantes acumuladas, ≈US$ 1,30-1,50/mês projetado)
+- [x] Revisar os resultados à mão e ajustar o prompt se o tema ou a relevância estiverem estranhos · registrado em `docs/prompts.md` v2
+- [x] Rodar para todas as relevantes acumuladas (896/896, 100%) · commits `fix: nao aborta o lote de IA...` e `fix: valida e corrige tema/relevancia fora do enum...`
 - [ ] Comparar com `temas_camara` numa amostra de 30 (SPEC §8.5)
-- [ ] Query "proposições por tema por semana" já com `tema_ia`, com print
+- [ ] Query "proposições por tema por semana" já com `tema_ia`, com print (query já roda limpa, só falta o print)
 
 **Pronto quando:** 100% das relevantes têm tema e resumo, e o custo está documentado.
 
@@ -68,11 +68,11 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 ## Checklist de entregáveis
 
 - [ ] Repositório GitHub com pipeline, README e instruções
-- [ ] Commits frequentes e descritivos (meta: 25+)
-- [ ] `.gitignore` correto e nenhuma chave no histórico
-- [ ] `requirements.txt`
-- [ ] Supabase com ≥ 30 dias e link de leitura no README
-- [ ] Workflow n8n `.json` no repositório + print de execução bem-sucedida
+- [x] Commits frequentes e descritivos (meta: 25+) — 33 commits
+- [x] `.gitignore` correto e nenhuma chave no histórico (`.env` nunca commitado, conferido)
+- [x] `requirements.txt`
+- [ ] Supabase com ≥ 30 dias e link de leitura no README (30 dias já carregados; falta aplicar `sql/002_rls.sql` no Supabase e colocar o link no README)
+- [x] Workflow n8n `.json` no repositório + print de execução bem-sucedida
 - [ ] Diagrama, modelo de tabelas, decisões e prompts documentados
 - [ ] Apresentação de até 6 slides
 
