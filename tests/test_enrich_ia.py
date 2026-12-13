@@ -1,5 +1,8 @@
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
+
+from sqlalchemy.exc import IntegrityError
 
 from radar import enrich_ia
 
@@ -76,3 +79,28 @@ def test_classificar_proposicao_forca_o_tool_use_da_ferramenta_certa():
     enrich_ia.classificar_proposicao(client, PROPOSICAO, modelo="claude-haiku-4-5")
     assert chamadas["tool_choice"] == {"type": "tool", "name": "classificar_proposicao"}
     assert chamadas["model"] == "claude-haiku-4-5"
+
+
+@patch("radar.enrich_ia.load.registrar_execucao_ia")
+@patch("radar.enrich_ia.load.salvar_classificacao_ia")
+@patch("radar.enrich_ia.load.selecionar_proposicoes_pendentes_ia")
+def test_enriquecer_nao_aborta_o_lote_quando_salvar_falha_por_constraint(
+    mock_pendentes, mock_salvar, mock_registrar
+):
+    # reproduz o caso real: a Anthropic devolveu "media" com acento ("média"), violando o
+    # check constraint de relevancia_ia (sql/001_schema.sql) so na 2a proposicao do lote.
+    mock_pendentes.return_value = [
+        {**PROPOSICAO, "id_proposicao": 1},
+        {**PROPOSICAO, "id_proposicao": 2},
+        {**PROPOSICAO, "id_proposicao": 3},
+    ]
+    mock_salvar.side_effect = [None, IntegrityError("update proposicoes...", {}, Exception("check constraint")), None]
+    respostas = iter([_resposta_fake(), _resposta_fake(), _resposta_fake()])
+    client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kwargs: next(respostas)))
+
+    resultado = enrich_ia.enriquecer(engine=None, client=client, limite=3)
+
+    assert resultado["processadas"] == 2
+    assert resultado["erros"] == 1
+    mock_registrar.assert_called_once()
+    assert mock_salvar.call_count == 3

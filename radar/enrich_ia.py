@@ -5,6 +5,7 @@ from typing import Any
 
 import anthropic
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from radar import config, extract, load, temas
 
@@ -96,19 +97,22 @@ def enriquecer(
         }
         try:
             resultado = classificar_proposicao(client, entrada, modelo)
-        except anthropic.APIError as erro:
+            load.salvar_classificacao_ia(
+                engine,
+                proposicao["id_proposicao"],
+                resultado["tema"],
+                resultado["relevancia"],
+                resultado["resumo_executivo"],
+                modelo,
+            )
+        except (anthropic.APIError, SQLAlchemyError) as erro:
+            # uma proposicao com erro (ex: a IA devolveu um valor fora do enum de relevancia_ia,
+            # violando o check constraint) nao pode derrubar o lote inteiro e perder o registro
+            # de custo das que ja foram classificadas com sucesso antes dela.
             logger.error("Falha ao classificar proposicao %s: %s", proposicao["id_proposicao"], erro)
             erros += 1
             continue
 
-        load.salvar_classificacao_ia(
-            engine,
-            proposicao["id_proposicao"],
-            resultado["tema"],
-            resultado["relevancia"],
-            resultado["resumo_executivo"],
-            modelo,
-        )
         total_input += resultado["input_tokens"]
         total_output += resultado["output_tokens"]
         processadas += 1
