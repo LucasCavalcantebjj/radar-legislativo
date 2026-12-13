@@ -47,3 +47,38 @@ entra como `(nao informado)`.
 (primeiro item do Bloco 3) depende da chave da Anthropic, que ainda não tinha sido
 criada quando esta versão foi escrita. Resultado da primeira rodada e eventuais ajustes
 de prompt entram como v2 aqui.
+
+## v2 — 13/12/2026
+
+Mesmo texto do v1 (system e user). Mudou só a descrição do campo `relevancia` na tool,
+de um `enum` sem descrição pra:
+
+```python
+"relevancia": {
+    "type": "string",
+    "enum": ["alta", "media", "baixa"],
+    "description": "Exatamente um destes valores, sem acento: alta, media ou baixa.",
+},
+```
+
+**Validado com dados reais em 13/12/2026:** rodado para as 896 proposições relevantes
+(PL/PLP/PEC/MPV/PDL) acumuladas até a data, em lotes de `--so-ia --limite`. Custo real
+registrado em `ia_execucoes`: **US$ 1,70** logados (778 proposições com execução
+registrada) + a parte das ~118 que tiveram a classificação salva mas perderam o registro
+de custo por causa do bug corrigido em `fix: nao aborta o lote de IA quando salvar a
+classificacao falha` — custo real total estimado em **≈ US$ 1,96** pras 896. Média de
+**≈ US$ 0,0022 por proposição**, o que projeta pra **≈ US$ 1,30-1,50/mês** pras ~600
+proposições relevantes/mês estimadas no PLAN.
+
+**Revisão manual de 10 resultados (item 47):** amostra variada de temas (Economia,
+Tributário, Meio Ambiente, Trabalho e Previdência, Administração Pública etc.) — tema e
+relevância bateram com a ementa em todos os casos revisados, nenhum ajuste de prompt foi
+necessário no texto do system/user.
+
+**Achado durante a rodada em escala:** em 3 de ~896 chamadas (~0,3%), a Anthropic
+devolveu `relevancia: "média"` (com acento), violando o check constraint de
+`relevancia_ia` (`sql/001_schema.sql`). Isso derrubava o lote inteiro antes do fix em
+`enrich_ia.enriquecer` (ver commit `fix: nao aborta o lote de IA quando salvar a
+classificacao falha`). A descrição acima na tool foi adicionada como reforço, mas a
+defesa real é o catch mais amplo no código — a IA não segue o enum 100% das vezes mesmo
+com `tool_choice` forçado.

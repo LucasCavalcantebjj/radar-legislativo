@@ -104,3 +104,65 @@ def test_enriquecer_nao_aborta_o_lote_quando_salvar_falha_por_constraint(
     assert resultado["erros"] == 1
     mock_registrar.assert_called_once()
     assert mock_salvar.call_count == 3
+
+
+def test_classificar_proposicao_rejeita_tema_sem_correspondencia_proxima():
+    # achado real rodando o lote de ~900 proposicoes: a IA devolveu variacoes corrompidas
+    # de "Tributario e Fiscal" em ~3% dos casos, mesmo com tool_choice forcado. tema_ia nao
+    # tem check constraint no banco (so relevancia_ia tem), entao sem essa validacao essas
+    # proposicoes ficavam marcadas como classificadas com um tema que nao existe.
+    client = SimpleNamespace(
+        messages=SimpleNamespace(create=lambda **kwargs: _resposta_fake(tema="Tema Que Nao Existe De Jeito Nenhum"))
+    )
+    try:
+        enrich_ia.classificar_proposicao(client, PROPOSICAO, modelo="claude-haiku-4-5")
+        assert False, "deveria ter levantado ValueError"
+    except ValueError as erro:
+        assert "Tema Que Nao Existe De Jeito Nenhum" in str(erro)
+
+
+def test_classificar_proposicao_rejeita_relevancia_sem_correspondencia_proxima():
+    client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kwargs: _resposta_fake(relevancia="xpto")))
+    try:
+        enrich_ia.classificar_proposicao(client, PROPOSICAO, modelo="claude-haiku-4-5")
+        assert False, "deveria ter levantado ValueError"
+    except ValueError as erro:
+        assert "xpto" in str(erro)
+
+
+def test_classificar_proposicao_normaliza_variacao_proxima_do_tema():
+    # as variacoes reais observadas rodando o lote inteiro: "Tributo e Fiscal", "Tributos e
+    # Fiscal", "Tributo Fiscal" etc. — todas com similaridade >= 0.7 contra o tema real, bem
+    # acima da maior similaridade entre dois temas DIFERENTES de verdade (0.61, conferido em
+    # radar.temas.TEMAS). Corrigir em vez de descartar evita rejeitar/reprocessar pra sempre
+    # algo que a IA so errou a ortografia exata.
+    client = SimpleNamespace(
+        messages=SimpleNamespace(create=lambda **kwargs: _resposta_fake(tema="Tributo e Fiscal"))
+    )
+    resultado = enrich_ia.classificar_proposicao(client, PROPOSICAO, modelo="claude-haiku-4-5")
+    assert resultado["tema"] == "Tributário e Fiscal"
+
+
+def test_classificar_proposicao_normaliza_variacao_proxima_da_relevancia():
+    client = SimpleNamespace(
+        messages=SimpleNamespace(create=lambda **kwargs: _resposta_fake(relevancia="média"))
+    )
+    resultado = enrich_ia.classificar_proposicao(client, PROPOSICAO, modelo="claude-haiku-4-5")
+    assert resultado["relevancia"] == "media"
+
+
+@patch("radar.enrich_ia.load.registrar_execucao_ia")
+@patch("radar.enrich_ia.load.salvar_classificacao_ia")
+@patch("radar.enrich_ia.load.selecionar_proposicoes_pendentes_ia")
+def test_enriquecer_conta_como_erro_quando_a_ia_devolve_tema_invalido(
+    mock_pendentes, mock_salvar, mock_registrar
+):
+    mock_pendentes.return_value = [{**PROPOSICAO, "id_proposicao": 1}, {**PROPOSICAO, "id_proposicao": 2}]
+    respostas = iter([_resposta_fake(tema="Tema Que Nao Existe De Jeito Nenhum"), _resposta_fake()])
+    client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kwargs: next(respostas)))
+
+    resultado = enrich_ia.enriquecer(engine=None, client=client, limite=2)
+
+    assert resultado["processadas"] == 1
+    assert resultado["erros"] == 1
+    mock_salvar.assert_called_once()
