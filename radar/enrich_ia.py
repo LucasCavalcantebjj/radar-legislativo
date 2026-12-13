@@ -68,7 +68,6 @@ def classificar_proposicao(client: Any, proposicao: dict[str, Any], modelo: str)
     resposta = client.messages.create(
         model=modelo,
         max_tokens=400,
-        temperature=0,
         system=SYSTEM_PROMPT,
         tools=[TOOL],
         tool_choice={"type": "tool", "name": TOOL["name"]},
