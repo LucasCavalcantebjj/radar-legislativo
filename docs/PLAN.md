@@ -53,8 +53,8 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 ## Bloco 4: Alertas, documentação e pitch (9/12 a 13/12)
 
-- [ ] Bot do Telegram (BotFather), descobrir o `chat_id` e configurar as credenciais no n8n
-- [ ] `wf_alerta_telegram` com o tema da IA na mensagem e print do alerta chegando no celular
+- [x] Bot do Telegram (BotFather), descobrir o `chat_id` e configurar as credenciais no n8n
+- [x] `wf_alerta_telegram` com o tema da IA na mensagem e print do alerta chegando no celular (`docs/prints/n8n_wf_alerta_telegram_notificacao.jpg` + `n8n_wf_alerta_telegram_sucesso_01..04.jpg`)
 - [ ] `wf_ingestao_diaria` com Schedule às 06h chamando runner e alerta, deixando rodar pelo menos 1 manhã com o PC ligado (print da execução)
 - [ ] Exportar os workflows para `n8n/*.json`, sem credenciais · commit `feat: workflows n8n exportados`
 - [ ] (Opcional) `wf_resumo_semanal` por email
