@@ -61,7 +61,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [x] Diagrama (`docs/diagrama.png`) — feito como SVG/HTML renderizado (não no Excalidraw, mas mesmo resultado)
 - [x] README: problema, solução, diagrama, modelo de tabelas, decisões e porquês, prompts, custo, como rodar, prints e link do Supabase em modo leitura · commit `docs: readme completo`
 - [x] **12 e 13/12:** pitch de 6 slides: (1) problema da Bússola, (2) a solução em uma imagem, (3) demo do banco, (4) demo da IA com alerta, (5) números (volume, custo, tempo de alerta), (6) próximos passos — feito em 14/12, atrasado, como Artifact de slides (revisar e exportar)
-- [ ] Teste final: clonar o repositório numa pasta limpa e seguir o README do zero
+- [x] Teste final: clonar o repositório numa pasta limpa e seguir o README do zero (14/12: clone do GitHub, venv, `pip install -r requirements-dev.txt`, `pytest -q` → 103 passed, `python -m radar.pipeline --help` e `docker compose config` ok)
 
 **Pronto quando:** checklist de entregáveis abaixo 100%.
 
