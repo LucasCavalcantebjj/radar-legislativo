@@ -153,6 +153,11 @@ pra consultar qualquer uma das listadas na seção 4 — a chave só permite `se
 - [`docs/prints/n8n_wf_ingestao_manual_teste_sucesso.png`](docs/prints/n8n_wf_ingestao_manual_teste_sucesso.png) — runner rodando o pipeline incremental via n8n
 - [`docs/prints/n8n_wf_alerta_telegram_notificacao.jpg`](docs/prints/n8n_wf_alerta_telegram_notificacao.jpg) — alerta chegando no Telegram
 - [`docs/prints/n8n_wf_alerta_telegram_sucesso_01..04.jpg`](docs/prints/) — execução do alerta no n8n
+- [`docs/prints/vw_proposicoes_por_tema_semana.png`](docs/prints/vw_proposicoes_por_tema_semana.png) — indicador da camada ouro, dados reais
+
+## 10.1 Pitch
+
+6 slides, exportado do Canva: [`docs/pitch/radar-legislativo-pitch.pdf`](docs/pitch/radar-legislativo-pitch.pdf). Desenho visual (paleta, tipografia) gerado com o skill `ui-ux-pro-max`, perfil "B2B SaaS governo/finanças".
 
 ## 11. Estrutura do repo
 

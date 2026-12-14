@@ -47,7 +47,7 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [x] Revisar os resultados à mão e ajustar o prompt se o tema ou a relevância estiverem estranhos · registrado em `docs/prompts.md` v2
 - [x] Rodar para todas as relevantes acumuladas (896/896, 100%) · commits `fix: nao aborta o lote de IA...` e `fix: valida e corrige tema/relevancia fora do enum...`
 - [x] Comparar com `temas_camara` numa amostra de 30 (SPEC §8.5) · análise completa em `docs/prompts.md`
-- [ ] Query "proposições por tema por semana" já com `tema_ia`, com print (query já roda limpa, só falta o print)
+- [x] Query "proposições por tema por semana" já com `tema_ia`, com print (`docs/prints/vw_proposicoes_por_tema_semana.png`, 14/12)
 
 **Pronto quando:** 100% das relevantes têm tema e resumo, e o custo está documentado.
 
@@ -67,14 +67,14 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 ## Checklist de entregáveis
 
-- [ ] Repositório GitHub com pipeline, README e instruções
-- [x] Commits frequentes e descritivos (meta: 25+) — 33 commits
+- [x] Repositório GitHub com pipeline, README e instruções (push feito, 16 commits novos em 14/12)
+- [x] Commits frequentes e descritivos (meta: 25+) — 35+ commits
 - [x] `.gitignore` correto e nenhuma chave no histórico (`.env` nunca commitado, conferido)
 - [x] `requirements.txt`
-- [ ] Supabase com ≥ 30 dias e link de leitura no README (30 dias carregados e RLS de leitura pública já aplicado; falta só colocar o link no README)
+- [x] Supabase com ≥ 30 dias e link de leitura no README (seção 9 do README, testado com curl de verdade em 14/12)
 - [x] Workflow n8n `.json` no repositório + print de execução bem-sucedida
-- [ ] Diagrama, modelo de tabelas, decisões e prompts documentados
-- [ ] Apresentação de até 6 slides
+- [x] Diagrama, modelo de tabelas, decisões e prompts documentados (tudo no README + `docs/prompts.md`)
+- [x] Apresentação de até 6 slides (Canva, v2 com design system do ui-ux-pro-max — link salvo, falta só exportar/baixar)
 
 ## Se atrasar (ordem de corte)
 1. Corta primeiro o email semanal (opcional).
