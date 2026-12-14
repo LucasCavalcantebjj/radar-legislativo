@@ -58,9 +58,9 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 - [x] `wf_ingestao_diaria` com Schedule às 06h chamando runner e alerta, deixando rodar pelo menos 1 manhã com o PC ligado (validado em 14/12: Cron disparou sozinho às 09:50 sem clique manual, pipeline terminou com sucesso — `pipeline_execucoes` id=9; falta só o print pro README)
 - [x] Exportar os workflows para `n8n/*.json`, sem credenciais · commit `feat: workflows n8n exportados`
 - [ ] (Opcional) `wf_resumo_semanal` por email
-- [ ] Diagrama no Excalidraw (`docs/diagrama.png`)
-- [ ] README: problema, solução, diagrama, modelo de tabelas, decisões e porquês, prompts, custo, como rodar, prints e link do Supabase em modo leitura · commit `docs: readme completo`
-- [ ] **12 e 13/12:** pitch de 6 slides: (1) problema da Bússola, (2) a solução em uma imagem, (3) demo do banco, (4) demo da IA com alerta, (5) números (volume, custo, tempo de alerta), (6) próximos passos
+- [x] Diagrama (`docs/diagrama.png`) — feito como SVG/HTML renderizado (não no Excalidraw, mas mesmo resultado)
+- [x] README: problema, solução, diagrama, modelo de tabelas, decisões e porquês, prompts, custo, como rodar, prints e link do Supabase em modo leitura · commit `docs: readme completo`
+- [x] **12 e 13/12:** pitch de 6 slides: (1) problema da Bússola, (2) a solução em uma imagem, (3) demo do banco, (4) demo da IA com alerta, (5) números (volume, custo, tempo de alerta), (6) próximos passos — feito em 14/12, atrasado, como Artifact de slides (revisar e exportar)
 - [ ] Teste final: clonar o repositório numa pasta limpa e seguir o README do zero
 
 **Pronto quando:** checklist de entregáveis abaixo 100%.
