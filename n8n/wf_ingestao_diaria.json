@@ -3,6 +3,65 @@
   "nodes": [
     {
       "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "640b2248-4087-4492-9fb6-2ffea23745f5",
+      "name": "Chamado por outro workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select sigla_tipo||' '||numero||'/'||ano as prop, tema_ia, relevancia_ia, resumo_ia,\n       'https://www.camara.leg.br/propostas-legislativas/'||id_proposicao as link\nfrom proposicoes\nwhere ia_processado_em >= now() - interval '1 day'\n  and (tema_ia = any(array['Tecnologia, Dados e IA','Tributário e Fiscal','Trabalho e Previdência'])\n       or relevancia_ia = 'alta')\norder by relevancia_ia, data_apresentacao desc\nlimit 10;",
+        "options": {}
+      },
+      "id": "c75d8745-a0e0-407d-9ea6-83e7cd9204d1",
+      "name": "Proposicoes para alertar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        224,
+        0
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Postgres account"
+        }
+      },
+      "notes": "0 linhas = 0 items de saida, entao o node de Telegram simplesmente nao roda (sem IF extra, SPEC 10.3 simplificado). Limit 10 pra nao floodar o Telegram (mesmo teto do IA_MAX_PROPOSICOES)."
+    },
+    {
+      "parameters": {
+        "chatId": "949126883",
+        "text": "=🚨 *{{ $json.prop }}*: {{ $json.tema_ia }} (relevância {{ $json.relevancia_ia }})\n{{ $json.resumo_ia }}\n{{ $json.link }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "e9b8d87d-55df-41be-bfa0-814427cf071d",
+      "name": "Envia alerta no Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
@@ -12,41 +71,46 @@
           ]
         }
       },
-      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "id": "69b458ad-7bda-40d6-85df-af6c3d084319",
       "name": "Cron 06h",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 0]
+      "position": [
+        0,
+        240
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://SEU-RUNNER.easypanel.host/run",
+        "url": "http://runner:8000/run",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 1800000,
           "response": {
             "response": {
-              "neverError": true,
-              "fullResponse": false
+              "neverError": true
             }
-          }
+          },
+          "timeout": 1800000
         }
       },
-      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "id": "badd07aa-b0da-4cd6-917e-aa896b475eaf",
       "name": "Chama o runner",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [220, 0],
+      "position": [
+        192,
+        240
+      ],
       "notesInFlow": true,
-      "notes": "Timeout de 30 min (SPEC 10.2): a extracao de despesas de ~650 deputados sozinha leva alguns minutos. Credencial 'Header Auth' com nome X-Runner-Secret e o valor do RUNNER_SECRET do runner.",
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
           "name": "Runner Secret"
         }
-      }
+      },
+      "notes": "Timeout de 30 min (SPEC 10.2): a extracao de despesas de ~650 deputados sozinha leva alguns minutos. Credencial 'Header Auth' com nome X-Runner-Secret e o valor do RUNNER_SECRET do runner. URL 'http://runner:8000/run' e o nome do servico no docker-compose local; em outro host trocar pelo nome/endereco do runner la."
     },
     {
       "parameters": {
@@ -54,7 +118,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 1
           },
           "conditions": [
             {
@@ -68,55 +133,95 @@
             }
           ],
           "combinator": "and"
-        }
+        },
+        "options": {}
       },
-      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "id": "de43d333-037f-417c-bbbf-8b14fd3eb1a1",
       "name": "Sucesso?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [440, 0]
+      "position": [
+        416,
+        240
+      ]
     },
     {
       "parameters": {
-        "source": "database",
         "workflowId": {
           "__rl": true,
-          "value": "",
-          "mode": "list",
-          "cachedResultName": "wf_alerta_telegram"
-        }
+          "value": "NQ5fPOcE4jY700IT",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/NQ5fPOcE4jY700IT"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
       },
-      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "id": "4d180516-7329-4f7f-b7f4-d21d41eaa9cf",
       "name": "Dispara wf_alerta_telegram",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
-      "position": [660, -80],
+      "position": [
+        656,
+        160
+      ],
       "notesInFlow": true,
-      "notes": "Depois de importar os dois workflows, abra este node e selecione wf_alerta_telegram na lista (o ID so existe apos o import)."
+      "notes": "Chama este MESMO workflow (self-reference), entrando pelo node 'Chamado por outro workflow'. Ao importar em outro n8n, o import preserva o 'id' do workflow (campo no fim do arquivo) desde que nao colida com outro ja existente, entao o self-reference ja sai funcionando. Se colidir, abra este node e troque o ID pelo do proprio workflow importado."
     },
     {
       "parameters": {
-        "operation": "sendMessage",
         "chatId": "949126883",
         "text": "=🚨 Pipeline do Radar Legislativo falhou: {{ $json.erro }}",
         "additionalFields": {
           "parse_mode": "Markdown"
         }
       },
-      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "id": "cf045ac2-c309-4925-a95c-0d0365346dfb",
       "name": "Avisa falha no Telegram",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [660, 80],
+      "position": [
+        656,
+        368
+      ],
       "credentials": {
         "telegramApi": {
           "id": "",
-          "name": "Telegram Radar Legislativo"
+          "name": "Telegram account"
         }
       }
     }
   ],
+  "pinData": {},
   "connections": {
+    "Chamado por outro workflow": {
+      "main": [
+        [
+          {
+            "node": "Proposicoes para alertar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proposicoes para alertar": {
+      "main": [
+        [
+          {
+            "node": "Envia alerta no Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Cron 06h": {
       "main": [
         [
@@ -158,14 +263,11 @@
       ]
     }
   },
-  "pinData": {},
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "timezone": "America/Sao_Paulo"
   },
-  "staticData": null,
-  "meta": {
-    "templateCredsSetupCompleted": false
-  },
+  "id": "NQ5fPOcE4jY700IT",
   "tags": []
 }

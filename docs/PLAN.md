@@ -55,8 +55,8 @@ Detalhes técnicos estão no [SPEC.md](SPEC.md) e os requisitos no [PRD.md](PRD.
 
 - [x] Bot do Telegram (BotFather), descobrir o `chat_id` e configurar as credenciais no n8n
 - [x] `wf_alerta_telegram` com o tema da IA na mensagem e print do alerta chegando no celular (`docs/prints/n8n_wf_alerta_telegram_notificacao.jpg` + `n8n_wf_alerta_telegram_sucesso_01..04.jpg`)
-- [ ] `wf_ingestao_diaria` com Schedule às 06h chamando runner e alerta, deixando rodar pelo menos 1 manhã com o PC ligado (print da execução)
-- [ ] Exportar os workflows para `n8n/*.json`, sem credenciais · commit `feat: workflows n8n exportados`
+- [x] `wf_ingestao_diaria` com Schedule às 06h chamando runner e alerta, deixando rodar pelo menos 1 manhã com o PC ligado (validado em 14/12: Cron disparou sozinho às 09:50 sem clique manual, pipeline terminou com sucesso — `pipeline_execucoes` id=9; falta só o print pro README)
+- [x] Exportar os workflows para `n8n/*.json`, sem credenciais · commit `feat: workflows n8n exportados`
 - [ ] (Opcional) `wf_resumo_semanal` por email
 - [ ] Diagrama no Excalidraw (`docs/diagrama.png`)
 - [ ] README: problema, solução, diagrama, modelo de tabelas, decisões e porquês, prompts, custo, como rodar, prints e link do Supabase em modo leitura · commit `docs: readme completo`
